@@ -33,12 +33,10 @@ namespace Electromagnetic.Core
             listingStandard.CheckboxLabeled("RWrd_NoRestRequired".Translate(), ref RWrdSettings.NoRestRequired, "RWrd_NoRestRequiredDesc".Translate());
             //强者碎片
             listingStandard.CheckboxLabeled("RWrd_PowerfulPersonFragmentsEnabled".Translate(), ref RWrdSettings.PowerfulPersonFragments, "RWrd_PowerfulPersonFragmentsEnabledDesc".Translate());
-            //余波
-            listingStandard.CheckboxLabeled("RWrd_PowerfulEnergyWave".Translate(), ref RWrdSettings.PowerfulEnergyWave, "RWrd_PowerfulEnergyWaveDesc".Translate());
-            if (RWrdSettings.PowerfulEnergyWave)
-            {
-                listingStandard.CheckboxLabeled("RWrd_DoVisualWaveEffect".Translate(), ref RWrdSettings.DoVisualWaveEffect, "RWrd_DoVisualWaveEffectDesc".Translate());
-            }
+            //武器损坏
+            listingStandard.CheckboxLabeled("RWrd_DisabledWeaponDestruction".Translate(), ref RWrdSettings.DisabledWeaponDestruction, "RWrd_DisabledWeaponDestructionDesc".Translate());
+
+            listingStandard.GapLine();
             //打字机
             listingStandard.CheckboxLabeled("RWrd_DirectorTypewriter".Translate(), ref RWrdSettings.DirectorTypewriter, "RWrd_DirectorTypewriterDesc".Translate());
             if (RWrdSettings.DirectorChoicesWaitForText)
@@ -78,6 +76,14 @@ namespace Electromagnetic.Core
             Text.Anchor = anchor;
             Widgets.TextFieldNumeric<int>(rect2, ref RWrdSettings.ExpMultiplier, ref expMultiplierNumber, 0f, 2000f);
             Widgets.Label(rect3, "%");
+
+            listingStandard.GapLine();
+            //余波
+            listingStandard.CheckboxLabeled("RWrd_PowerfulEnergyWave".Translate(), ref RWrdSettings.PowerfulEnergyWave, "RWrd_PowerfulEnergyWaveDesc".Translate());
+            if (RWrdSettings.PowerfulEnergyWave)
+            {
+                listingStandard.CheckboxLabeled("RWrd_DoVisualWaveEffect".Translate(), ref RWrdSettings.DoVisualWaveEffect, "RWrd_DoVisualWaveEffectDesc".Translate());
+            }
             //余波范围系数
             if (RWrdSettings.PowerfulEnergyWave)
             {
@@ -86,6 +92,8 @@ namespace Electromagnetic.Core
                 Widgets.Label(wrfRect.LeftHalf().Rounded(), "RWrd_WaveRangeFactor".Translate());
                 Widgets.TextFieldNumeric<float>(wrfRect.RightHalf().LeftPartPixels(60).Rounded(), ref RWrdSettings.WaveRangeFactor, ref waveRangeFactorNumber, 0.01f, 100);
             }
+
+            listingStandard.GapLine();
             listingStandard.CheckboxLabeled("RWrd_AllowAnyFactionVassal".Translate(), ref RWrdSettings.AllowAnyFactionVassal, "RWrd_AllowAnyFactionVassalDesc".Translate());
             listingStandard.End();
         }

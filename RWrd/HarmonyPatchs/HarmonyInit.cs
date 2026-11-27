@@ -51,7 +51,8 @@ namespace Electromagnetic.HarmonyPatchs
                     try
                     {
                         instance.Patch(method,
-                             prefix: new HarmonyMethod(typeof(Pawn_Patch.RelationPatch), nameof(Pawn_Patch.RelationPatch.CreateRelation_Prefix)));
+                             prefix: new HarmonyMethod(typeof(Pawn_Patch.RelationPatch), nameof(Pawn_Patch.RelationPatch.CreateRelation_Prefix)),
+                             postfix: new HarmonyMethod(typeof(Pawn_Patch.RelationPatch), nameof(Pawn_Patch.RelationPatch.CreateRelation_Postfix)));
                         Log.Message($"[RimWarlord] Patched: {method.DeclaringType?.Name}.{method.Name}");
                     }
                     catch (Exception ex)

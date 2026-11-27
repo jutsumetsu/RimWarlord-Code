@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Verse;
 using UnityEngine;
 using Electromagnetic.Factions;
+using Electromagnetic.HighTitles;
 
 namespace Electromagnetic.Quests
 {
@@ -54,6 +55,10 @@ namespace Electromagnetic.Quests
             slate.Set("targetSettlement", settlement);
             slate.Set("targetFaction", settlement.Faction);
             slate.Set("asker", receiver.leader);
+            if (receiver.leader != null && HighTitleUtility.IsWargod(receiver.leader))
+            {
+                slate.Set("asker_wargodTitle", HighTitleUtility.GetDisplayLabel(HighTitleUtility.GetWargodTitle(receiver.leader)));
+            }
             slate.Set("askerFaction", receiver);
 
             string questTag = QuestGenUtility.HardcodedSignalWithQuestID("targetSettlement");

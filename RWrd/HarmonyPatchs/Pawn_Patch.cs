@@ -49,7 +49,7 @@ namespace Electromagnetic.HarmonyPatchs
                 __instance.TryAddGiftedGene();
             }
         }
-        // 白家强者没有穷亲戚
+        // 白家强者没有穷亲戚&&磁场强者没有凡人子嗣
         public class RelationPatch
         {
             // 使用 TargetMethods 代替固定类型和方法名
@@ -122,6 +122,20 @@ namespace Electromagnetic.HarmonyPatchs
 
                 // 非亲子血缘关系
                 return isBaakGenerated && isBaakOther;
+            }
+
+            public static void CreateRelation_Postfix(PawnRelationWorker __instance, Pawn generated,
+                Pawn other, ref PawnGenerationRequest request)
+            {
+                PawnRelationDef relation = __instance.def;
+                Pawn child = relation == PawnRelationDefOf.Parent ? generated : other;
+                Pawn parent = relation == PawnRelationDefOf.Parent ? other : generated;
+                if (parent.story.traits.HasTrait(RWrd_DefOf.RWrd_Gifted) & !child.story.traits.HasTrait(RWrd_DefOf.RWrd_Gifted))
+                {
+                    Hediff root = Tools.MakePowerRoot(RWrd_DefOf.Hediff_RWrd_PowerRoot, child, false, true);
+                    child.health.AddHediff(root);
+                    child.story.traits.GainTrait(new Trait(RWrd_DefOf.RWrd_Gifted));
+                }
             }
 
             private static bool HandleParentChildRelation(PawnRelationDef relation, Pawn generated,
@@ -317,21 +331,11 @@ namespace Electromagnetic.HarmonyPatchs
                                 bool socialFight = casterPawn.MentalStateDef == MentalStateDefOf.SocialFighting;
                                 bool noFightDeath = socialFight && root.noFightDeath == true;
                                 if (!noFightDeath) num = Tools.FinalDamage(root, num);
-                                if (useNormalTool)
+                                if (useNormalTool && !RWrdSettings.DisabledWeaponDestruction)
                                 {
                                     num += tool.AdjustedBaseMeleeDamageAmount(__instance.EquipmentSource, __instance.verbProps.meleeDamageDef);
                                     int hpDown = Mathf.CeilToInt(root.energy.Multiplier);
-                                    if (__instance.EquipmentSource != null)
-                                    {
-                                        if (__instance.EquipmentSource.HitPoints >= hpDown)
-                                        {
-                                            __instance.EquipmentSource.HitPoints -= hpDown;
-                                        }
-                                        else
-                                        {
-                                            __instance.EquipmentSource.HitPoints = 0;
-                                        }
-                                    }
+                                    __instance.EquipmentSource?.TakeDamage(new DamageInfo(DamageDefOf.Crush, hpDown, armorPenetration, -1, casterPawn));
                                 }
                                 Log.Message($"EM melee damage: {num}");
                                 num *= root.energy.outputPower;
@@ -469,11 +473,62 @@ namespace Electromagnetic.HarmonyPatchs
                     int multiplier = pff + level;
                     if (root.energy.IsUltimate)
                     {
-                        multiplier += (int)Math.Floor(root.energy.PowerEnergy);
+                        multiplier *= 2;
+                        __result += Mathf.Floor(root.energy.PowerEnergy);
                     }
                     __result *= multiplier;
-                    __result = Tools.IntRestrict(__result);
+                    /*__result = Tools.IntRestrict(__result);*/
                 }
+            }
+        }
+        //部位血量超过 int 上限时绕开 RoundToInt
+        [HarmonyPatch(typeof(HediffSet))]
+        [HarmonyPatch(nameof(HediffSet.GetPartHealth))]
+        class Patch4
+        {
+            [HarmonyPrefix]
+            public static bool GetPartHealthFloat(HediffSet __instance,
+                BodyPartRecord part, ref float __result)
+            {
+                if (__instance == null || part == null)
+                {
+                    return true;
+                }
+                Pawn pawn = __instance.pawn;
+                if (pawn == null || !pawn.IsHavePowerRoot())
+                {
+                    return true;
+                }
+                float maxHealth = part.def.GetMaxHealth(pawn);
+                if (maxHealth <= 2147483000f)
+                {
+                    return true;
+                }
+                float num = maxHealth;
+                List<Hediff> hediffs = __instance.hediffs;
+                for (int i = 0; i < hediffs.Count; i++)
+                {
+                    Hediff hediff = hediffs[i];
+                    if (hediff is Hediff_MissingPart && hediff.Part == part)
+                    {
+                        __result = 0f;
+                        return false;
+                    }
+                    Hediff_Injury injury = hediff as Hediff_Injury;
+                    if (injury != null && injury.Part == part)
+                    {
+                        num = injury.destroysBodyParts
+                            ? num - injury.Severity
+                            : Mathf.Max(num - injury.Severity, 1f);
+                    }
+                }
+                num = Mathf.Max(num, 0f);
+                if (!part.def.destroyableByDamage)
+                {
+                    num = Mathf.Max(num, 1f);
+                }
+                __result = num;
+                return false;
             }
         }
         //属性加成
@@ -794,6 +849,18 @@ namespace Electromagnetic.HarmonyPatchs
             "NamerPersonWargodFemale"
         };
 
+        private static readonly string[] AllCustomNamers =
+        {
+            "NamerPersonWarlord",
+            "NamerPersonWarlordFemale",
+            "NamerPersonBaak",
+            "NamerPersonBaakFemale",
+            "NamerPersonWargod",
+            "NamerPersonWargodFemale",
+            "NamerPersonBaakWargod",
+            "NamerPersonBaakWargodFemale"
+        };
+
         private static readonly string[] FactionNameSuffixes =
         {
             "部落",
@@ -836,6 +903,15 @@ namespace Electromagnetic.HarmonyPatchs
                     || IsNamer(kind.nameMakerFemale, LocalTribeWargodNamers));
         }
         /// <summary>
+        /// 是本模组的命名器吗
+        /// </summary>
+        /// <param name="namer"></param>
+        /// <returns></returns>
+        public static bool IsCustomNamer(RulePackDef namer)
+        {
+            return namer != null && Array.IndexOf(AllCustomNamers, namer.defName) >= 0;
+        }
+        /// <summary>
         /// 修正小人名字
         /// </summary>
         /// <param name="pawn"></param>
@@ -859,7 +935,7 @@ namespace Electromagnetic.HarmonyPatchs
         /// </summary>
         /// <param name="factionName"></param>
         /// <returns></returns>
-        private static string LeaderNickFromFaction(string factionName)
+        public static string LeaderNickFromFaction(string factionName)
         {
             if (factionName.NullOrEmpty())
             {
@@ -925,7 +1001,19 @@ namespace Electromagnetic.HarmonyPatchs
                 Pawn_Patch.FixPawnName(__result);
             }
         }
-
+        [HarmonyPatch(typeof(PawnBioAndNameGenerator), "TryGiveSolidBioTo")]
+        internal static class PawnBioAndNameGenerator_TryGiveSolidBioTo_CustomNamerPatch
+        {
+            [HarmonyPrefix]
+            private static bool Prefix(Pawn pawn)
+            {
+                if (pawn == null || pawn.kindDef == null)
+                {
+                    return true;
+                }
+                return !Pawn_Patch.IsCustomNamer(pawn.kindDef.GetNameMaker(pawn.gender));
+            }
+        }
         [HarmonyPatch(typeof(RimWorld.Faction), nameof(RimWorld.Faction.TryGenerateNewLeader))]
         internal static class Faction_TryGenerateNewLeader_WargodNamePatch
         {

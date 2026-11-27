@@ -549,10 +549,14 @@ namespace Electromagnetic.Core
         /// <returns></returns>
         public int PowerFlowFactor(bool restricted = false)
         {
-            float num = this.powerflow / 100000;
+            float divisor = 100000;
+            if (AvailableCompleteRealm() >= 100) divisor /= 10;
+            if (AvailableCompleteRealm() >= 1000) divisor /= 10;
+            if (AvailableCompleteRealm() >= 10000) divisor /= 10;
+            float num = this.powerflow / divisor;
             if (restricted)
             {
-                num = this.PowerFlow / 100000;
+                num = this.PowerFlow / divisor;
             }
             int pff = (int)Math.Ceiling(num);
             return pff;

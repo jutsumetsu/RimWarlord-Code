@@ -13,6 +13,10 @@ namespace Electromagnetic.Abilities
 {
     public class CompAbilityEffect_HeavyNucleiKick : CompAbilityEffect_Electromagnetic
     {
+        public override float baseDamage
+        {
+            get { return 40f; }
+        }
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
             Map map = this.parent.pawn.Map;
@@ -40,8 +44,7 @@ namespace Electromagnetic.Abilities
                     Pawn pawn = enemy;
                     //伤害计算
                     Hediff_RWrd_PowerRoot root = Caster.GetPowerRoot();
-                    int masteryOffset = (int)Math.Floor(this.Ability.mastery / 10f);
-                    int num = 40;
+                    int num = (int)baseDamage;
                     float num2 = Tools.FinalDamage(root, num, masteryOffset, true);
                     num2 *= Ability.outputPower;
                     num = (num2 >= int.MaxValue) ? int.MaxValue : Mathf.FloorToInt(num2);

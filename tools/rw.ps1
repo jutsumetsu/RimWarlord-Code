@@ -90,6 +90,14 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# 统一输出编码为 UTF-8：否则管道 / 重定向里中文按 GBK 写出，被 UTF-8 解码后全是乱码
+try {
+    $rwUtf8 = New-Object System.Text.UTF8Encoding($false)
+    [Console]::OutputEncoding = $rwUtf8
+    $OutputEncoding = $rwUtf8
+}
+catch { }
+
 $script:Rw = @{
     Root     = $PSScriptRoot
     Config   = $null
@@ -1111,7 +1119,7 @@ function Invoke-Build {
         $target = Join-Path $cfg.modsDir $cfg.mods[0].id
         $target = Join-Path $target (Join-Path $cfg.mods[0].version 'Assemblies')
         if (-not (Test-Path $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }
-        foreach ($ext in @('dll', 'pdb')) {
+        foreach ($ext in @('dll')) {
             $src = Join-Path $outDir "RWrd.$ext"
             if (Test-Path $src) {
                 Copy-Item $src $target -Force
@@ -1169,6 +1177,8 @@ function Invoke-Package {
             if ($item.PSIsContainer) { Copy-Item $item.FullName $dest -Recurse -Force }
             else { Copy-Item $item.FullName $dest -Force }
         }
+
+        Get-ChildItem $stage -Recurse -Filter *.pdb -File -ErrorAction SilentlyContinue | Remove-Item -Force
 
         if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
         Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -CompressionLevel Optimal

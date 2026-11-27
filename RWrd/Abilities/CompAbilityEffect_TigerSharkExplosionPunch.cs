@@ -13,6 +13,10 @@ namespace Electromagnetic.Abilities
 {
     public class CompAbilityEffect_TigerSharkExplosionPunch : CompAbilityEffect_Electromagnetic
     {
+        public override float baseDamage
+        {
+            get { return 20f; }
+        }
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
             base.Apply(target, dest);
@@ -20,11 +24,9 @@ namespace Electromagnetic.Abilities
             Pawn pawn = target.Pawn;
             SoundInfo info = SoundInfo.InMap(new TargetInfo(pawn.Position, map, false), MaintenanceType.None);
             SoundDefOf.Pawn_Melee_Punch_HitPawn.PlayOneShot(info);
-            int masteryOffset = (int)Math.Floor(this.Ability.mastery / 10f);
-            float num = 20;
             //伤害计算
             Hediff_RWrd_PowerRoot root = Caster.GetPowerRoot();
-            num = Tools.FinalDamage(root, num, masteryOffset, true);
+            float num = Tools.FinalDamage(root, baseDamage, masteryOffset, true);
             num *= Ability.outputPower;
             if (root.SelfDestruction)
             {

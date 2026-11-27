@@ -1,9 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
 using Electromagnetic.Abilities;
 using Electromagnetic.Core;
+using Electromagnetic.HighTitles;
 using Electromagnetic.Setting;
 using RimWorld;
 using UnityEngine;
@@ -151,18 +154,28 @@ namespace Electromagnetic.UI
                 GameFont font = Text.Font;
                 TextAnchor anchor = Text.Anchor;
                 Text.Font = font;
+                Text.Font = GameFont.Medium;
                 Text.Anchor = anchor;
                 Rect rect = new Rect(Vector2.one * 20f, this.size - Vector2.one * 40f);
                 //左侧矩形
                 Rect rect2 = rect.TakeLeftPart(this.size.x * 0.12f);
-                //右侧矩形
-                Rect rect3 = rect.TakeRightPart(this.size.x * 0.85f);
-                rect3.ContractedBy(5f);
+                //头衔
+                HighTitle title = HighTitleUtility.GetWargodTitle(this.pawn);
+                Rect titleRect = new Rect(rect2.x, rect2.y, Text.CalcSize(this.pawn.Name.ToStringShort).x, 30);
+                if (title != null)
+                {
+                    DrawHighTitleRow(titleRect, title);
+                }
+                else
+                {
+                    DrawNoTitleRow(titleRect);
+                }
                 Listing_Standard listing_Standard = new Listing_Standard();
                 listing_Standard.Begin(rect2);
                 Text.Font = GameFont.Medium;
                 //显示人物名称
-                listing_Standard.Label(this.pawn.Name.ToStringShort, -1f);
+                Rect nameRow = listing_Standard.GetRect(30f, 1f);
+                Widgets.Label(nameRow, this.pawn.Name.ToStringShort);
                 //显示当前等级
                 if (this.root.energy.level == 0)
                 {
@@ -234,6 +247,7 @@ namespace Electromagnetic.UI
                 listing_Standard.Label("RWrd_PowerFlow".Translate() + ": " + this.root.energy.powerflow.ToString("0.##") + "/100000000", -1f, "RWrd_EarnPF".Translate());
                 listing_Standard.Label("RWrd_MartialTalent".Translate() + ": " + this.root.MartialTalent.ToString("0.##"), -1f, null);
                 listing_Standard.Label("RWrd_TrainingDesire".Translate() + ": " + this.root.energy.trainDesireFactor.ToString(), -1f, null);
+
                 if (IsMyPeople || DebugSettings.godMode)
                 {
                     listing_Standard.CheckboxLabeled("RWrd_NoGeneralTrain".Translate(), ref this.root.noGeneralTrain);
@@ -272,16 +286,117 @@ namespace Electromagnetic.UI
                     Find.WindowStack.Add(EMStats);
                 }
                 listing_Standard.End();
+                //右侧矩形
+                Rect rect3 = rect.TakeRightPart(this.size.x * 0.85f);
+                rect3.ContractedBy(5f);
                 //绘制技能树显示区域
-                TabDrawer.DrawTabs<TabRecord>(new Rect(rect3.x, rect3.y + 40f, rect3.width, rect3.height), this.tabs, 200f);
                 rect3.yMin += 40f;
+                TabDrawer.DrawTabs<TabRecord>(new Rect(rect3.x, rect3.y, rect3.width, rect3.height), this.tabs, 200f);
                 Widgets.DrawMenuSection(rect3);
                 Rect rect8 = new Rect(rect3.x, rect3.y, rect3.width - 20f, this.lastPathsHeight);
                 //绘制技能树
                 this.DoPaths(rect8);
             }
         }
+        /// <summary>
+        /// 绘制上位头衔
+        /// </summary>
+        private void DrawHighTitleRow(Rect titleRect, HighTitle title)
+        {
+            string label = HighTitleUtility.GetDisplayLabel(title);
+            bool hasHeir = title.isTribeLeader && title.faction != null;
+            bool hasButton = hasHeir && (this.IsMyPeople || DebugSettings.godMode);
+            float iconWidth = hasHeir ? Text.LineHeightOf(GameFont.Medium) + 2f : 0f;
+            float textWidth = Text.CalcSize(label).x;
+            float width = textWidth + iconWidth + 8f;
+            Rect chip = new Rect(titleRect.xMax + 8f, titleRect.y - 1f, width, 30);
+            Widgets.DrawRectFast(chip, new Color(0f, 0f, 0f, 0.2f));
 
+            if (this.IsMyPeople || DebugSettings.godMode)
+            {
+                Rect renameRect = new Rect(chip.xMax + 4f, titleRect.y, 30, 30);
+                TooltipHandler.TipRegionByKey(renameRect, "RWrd_HighTitle_Rename");
+                if (Widgets.ButtonImage(renameRect, TexButton.Rename, true, null))
+                {
+                    Find.WindowStack.Add(new Dialog_RenameHighTitle(title));
+                }
+            }
+
+            if (hasHeir)
+            {
+                Color original = GUI.color;
+                Rect icon = new Rect(chip.x + 2f, chip.y + 2f, Text.LineHeightOf(GameFont.Medium), Text.LineHeightOf(GameFont.Medium));
+                GUI.color = title.faction.Color;
+                GUI.DrawTexture(icon, title.faction.def.FactionIcon);
+                GUI.color = original;
+            }
+            if (hasButton)
+            {
+                if (Widgets.ButtonInvisible(chip))
+                {
+                    Find.WindowStack.Add(new Dialog_SelectHeir(title));
+                }
+            }
+
+            Rect textRect = new Rect(chip.x + iconWidth + 4f, chip.y + 1f,
+                chip.width - iconWidth - 6f, chip.height - 2f);
+            Widgets.Label(textRect, label);
+
+
+            if (Mouse.IsOver(chip))
+            {
+                Widgets.DrawHighlight(chip);
+                string tip = hasButton ? GetHighTitleTip(title) + "\n" + "RWrd_HighTitle_SetHeirTip".TranslateSimple() : GetHighTitleTip(title);
+                TooltipHandler.TipRegion(chip, tip);
+            }
+        }
+        /// <summary>
+        /// 未持有头衔
+        /// </summary>
+        /// <param name="titleRect"></param>
+        private void DrawNoTitleRow(Rect titleRect)
+        {
+            string label = "RWrd_HighTitle_None".Translate();
+            float textWidth = Text.CalcSize(label).x;
+            Rect chip = new Rect(titleRect.xMax + 5f, titleRect.y - 1f, textWidth + 8f, 30);
+            Widgets.DrawRectFast(chip, new Color(0f, 0f, 0f, 0.2f));
+            Rect textRect = new Rect(chip.x + 4f, chip.y + 1f, chip.width - 6f, chip.height - 2f);
+            Widgets.Label(textRect, label);
+            if (Widgets.ButtonInvisible(chip))
+            {
+                Find.WindowStack.Add(new Dialog_WargodAscension(this.pawn));
+            }
+            if (Mouse.IsOver(chip))
+            {
+                Widgets.DrawHighlight(chip);
+                TooltipHandler.TipRegion(chip, "RWrd_HighTitle_NoneTip".Translate());
+            }
+        }
+        /// <summary>
+        /// 上位头衔提示
+        /// </summary>
+        /// <param name="title"></param>
+        /// <returns></returns>
+        private string GetHighTitleTip(HighTitle title)
+        {
+            /*StringBuilder builder = new StringBuilder();*/
+            string tip = "";
+            if (title.IsWargod)
+            {
+                tip += "RWrd_WargodDescription".Translate().ToString();
+                /*builder.Append("RWrd_WargodDescription".Translate());*/
+            }
+            if (title.isTribeLeader)
+            {
+                string heirName = title.heir != null
+                    ? title.heir.LabelShort
+                    : "RWrd_HighTitle_NoHeir".Translate().ToString();
+                tip += "\n\n" + "RWrd_HighTitle_Heir".Translate(heirName).ToString();
+                /*builder.AppendLine("\n" + "RWrd_HighTitle_Heir".Translate(heirName).ToString());*/
+            }
+            return tip;
+            /*return builder.ToString().TrimEndNewlines();*/
+        }
         private void DoPaths(Rect inRect)
         {
             Vector2 vector = inRect.position + Vector2.one * 10f;

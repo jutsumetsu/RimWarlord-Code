@@ -25,6 +25,10 @@ namespace Electromagnetic.Abilities
                 };
             }
         }
+        public override float baseDamage
+        {
+            get { return 40f; }
+        }
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
             base.Apply(target, dest);
@@ -39,8 +43,7 @@ namespace Electromagnetic.Abilities
             map.flecks.CreateFleck(dataStatic);
             SoundInfo info = SoundInfo.InMap(new TargetInfo(pawn.Position, map, false), MaintenanceType.None);
             SoundDefOf.Pawn_Melee_Punch_HitPawn.PlayOneShot(info);
-            int masteryOffset = (int)Math.Floor(this.Ability.mastery / 10f);
-            float num = 40;
+            float num = baseDamage;
             if (Caster.IsHavePowerRoot())
             {
                 //伤害计算

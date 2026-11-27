@@ -65,14 +65,6 @@ namespace Electromagnetic.HarmonyPatchs
         {
             if (!ModsConfig.IdeologyActive) return;
             if (ideo == null || parms.forFaction == null) return;
-            if (ideo.GetPrecept(RWrd_DefOf.IdeoRole_Leader) is Precept_RoleSingle leader)
-            {
-                leader.ApparelRequirements.Clear();
-            }
-            if (ideo.GetPrecept(RWrd_DefOf.IdeoRole_Moralist) is Precept_RoleSingle moralist)
-            {
-                moralist.ApparelRequirements.Clear();
-            }
             IdeoCustom custom = parms.forFaction.GetModExtension<IdeoCustom>();
             if (custom != null) ideo.resolveRWrdIdeoCustom(custom);
         }

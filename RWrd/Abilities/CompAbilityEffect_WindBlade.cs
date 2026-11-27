@@ -20,6 +20,10 @@ namespace Electromagnetic.Abilities
                 return (CompProperties_AbilityWindBlade)this.props;
             }
         }
+        public override float baseDamage
+        {
+            get { return 30f; }
+        }
         //检测可用格子
         private bool canusecell(IntVec3 c)
         {
@@ -43,8 +47,7 @@ namespace Electromagnetic.Abilities
                 this.Caster.Map.flecks.CreateFleck(dataStatic);
             }
             DamageDef named = DefDatabase<DamageDef>.GetNamed("Cut", true);
-            int masteryOffset = (int)Math.Floor(this.Ability.mastery / 10f);
-            int num2 = 30;
+            int num2 = (int)baseDamage;
             if (Caster.IsHavePowerRoot())
             {
                 //计算伤害

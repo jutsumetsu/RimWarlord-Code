@@ -30,5 +30,17 @@ namespace Electromagnetic.Abilities
                 return (RWrd_AbilityBase)this.parent;
             }
         }
+        public virtual float baseDamage
+        {
+            get { return 0f; }
+        }
+        public virtual int masteryOffset
+        {
+            get { return (int)Math.Floor(this.Ability.mastery / masteryDivisor); }
+        }
+        public virtual float masteryDivisor
+        {
+            get { return 10f; }
+        }
     }
 }

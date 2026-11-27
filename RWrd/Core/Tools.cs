@@ -4,6 +4,7 @@ using Electromagnetic.Setting;
 using Electromagnetic.UI;
 using HarmonyLib;
 using RimWorld;
+using RimWorld.Planet;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -132,6 +133,83 @@ namespace Electromagnetic.Core
             }
             /*Log.Warning($"伤害计算结果: {damageAmount}");*/
             return damageAmount;
+        }
+        /// <summary>
+        /// 近战一次命中的预期伤害；不含 0.8~1.2 随机浮动
+        /// </summary>
+        public static float ExpectedMeleeDamage(Pawn pawn)
+        {
+            if (pawn == null)
+            {
+                return 0f;
+            }
+            Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
+            if (root == null || root.energy == null)
+            {
+                return 0f;
+            }
+            Verb_MeleeAttackDamage verb = pawn.verbTracker.AllVerbs
+                .OfType<Verb_MeleeAttackDamage>().FirstOrDefault();
+            if (verb == null)
+            {
+                return 0f;
+            }
+            float baseDamage = verb.verbProps.AdjustedMeleeDamageAmount(verb, pawn);
+            float damage = Tools.FinalDamage(root, baseDamage);
+            return damage * root.energy.outputPower;
+        }
+        public static int ExpectedWaveDamage(Pawn pawn)
+        {
+            if (pawn == null) return 0;
+            Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
+            if (root == null || root.energy == null) return 0;
+            return Mathf.FloorToInt((root.energy.DamageImmunityThreshold - 5f) * root.energy.wavePower);
+        }
+        public static float ExpectedWaveRange(Pawn pawn)
+        {
+            if (pawn == null) return 0;
+            Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
+            if (root == null || root.energy == null) return 0;
+            float radius = 0.7f + (float)Math.Ceiling(root.energy.level / 20f) * 0.5f;
+            radius *= RWrdSettings.WaveRangeFactor * root.energy.waveRange;
+            radius = Math.Min(radius, 56);
+            return radius;
+        }
+        /// <summary>
+        /// 技能一次命中的预期伤害；直接伤害部分
+        /// </summary>
+        public static float ExpectedAbilityDamage(Pawn pawn, RWrd_AbilityBase ability)
+        {
+            if (pawn == null || ability == null)
+            {
+                return 0f;
+            }
+            Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
+            if (root == null || root.energy == null)
+            {
+                return 0f;
+            }
+            float baseDamage = 0f;
+            int masteryOffset = 0;
+            List<AbilityComp> comps = ability.comps;
+            if (comps != null)
+            {
+                for (int i = 0; i < comps.Count; i++)
+                {
+                    CompAbilityEffect_Electromagnetic comp = comps[i] as CompAbilityEffect_Electromagnetic;
+                    if (comp != null)
+                    {
+                        if (comp.baseDamage > 0f) baseDamage += comp.baseDamage;
+                        if (comp.masteryOffset > 0f) masteryOffset += comp.masteryOffset;
+                    }
+                }
+            }
+            if (baseDamage <= 0f)
+            {
+                return 0f;
+            }
+            float damage = Tools.FinalDamage(root, baseDamage, masteryOffset, true);
+            return damage * ability.outputPower;
         }
         public static Hediff_TargetBase MakeEMHediff(HediffDef def, Pawn pawn, Hediff_RWrd_PowerRoot root, BodyPartRecord partRecord = null)
         {
@@ -420,7 +498,14 @@ namespace Electromagnetic.Core
         public static void resolveRWrdIdeoCustom(this Ideo ideo, IdeoCustom ideoCustom)
         {
             if (ideo == null || ideoCustom == null) return;
-
+            if (ideo.GetPrecept(RWrd_DefOf.IdeoRole_Leader) is Precept_RoleSingle leader)
+            {
+                leader.ApparelRequirements?.Clear();
+            }
+            if (ideo.GetPrecept(RWrd_DefOf.IdeoRole_Moralist) is Precept_RoleSingle moralist)
+            {
+                moralist.ApparelRequirements?.Clear();
+            }
             List<PreceptDef> forced = ideoCustom.forcedPrecepts ?? new List<PreceptDef>();
             HashSet<IssueDef> exclusiveIssues = new HashSet<IssueDef>();
             for (int i = 0; i < forced.Count; i++)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Electromagnetic.Core;
 using HarmonyLib;
+using UnityEngine;
 using Verse;
 
 namespace Electromagnetic.HarmonyPatchs
@@ -29,7 +30,8 @@ namespace Electromagnetic.HarmonyPatchs
                 int multiplier = pff + level;
                 if (root.energy.IsUltimate)
                 {
-                    multiplier += (int)Math.Floor(root.energy.PowerEnergy);
+                    multiplier *= 2;
+                    __result += Mathf.Floor(root.energy.PowerEnergy);
                 }
                 __result *= multiplier;
             }

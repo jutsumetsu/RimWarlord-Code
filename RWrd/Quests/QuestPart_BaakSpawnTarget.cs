@@ -30,6 +30,10 @@ namespace Electromagnetic.Quests
             if (signal.tag != inSignal || target == null || site == null || site.Map == null) return;
             Map map = site.Map;
             IntVec3 cell = CellFinder.RandomClosewalkCellNear(map.Center, map, 10);
+            if (target.IsWorldPawn())
+            {
+                Find.WorldPawns.RemovePawn(target);
+            }
             GenSpawn.Spawn(target, cell, map);
             Lord lord = map.lordManager.lords.FirstOrDefault(l => l.faction == target.Faction);
             if (lord != null) lord.AddPawn(target);

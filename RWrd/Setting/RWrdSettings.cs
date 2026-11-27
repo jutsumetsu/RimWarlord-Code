@@ -27,6 +27,7 @@ namespace Electromagnetic.Setting
         public static int SDDefaultSuccessRate = 10;
         public static int GlobalLevelLimit = 99;
         public static float WaveRangeFactor = 1;
+        public static bool DisabledWeaponDestruction = false;
 
         public static bool DirectorTypewriter = true;
         public static bool DirectorChoicesWaitForText = true;
@@ -50,6 +51,7 @@ namespace Electromagnetic.Setting
             Scribe_Values.Look(ref DirectorChoicesWaitForText, "directorchoiceswaitfortext", true);
 
             Scribe_Values.Look(ref AllowAnyFactionVassal, "allowanyfactionvassal", false);
+            Scribe_Values.Look(ref DisabledWeaponDestruction, "disabledWeaponDestruction", false);
             base.ExposeData();
         }
     }

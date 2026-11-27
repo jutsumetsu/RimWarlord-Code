@@ -22,6 +22,10 @@ namespace Electromagnetic.Abilities
                 };
             }
         }
+        public override float baseDamage
+        {
+            get { return 20f; }
+        }
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
             base.Apply(target, dest);
