@@ -674,6 +674,7 @@ namespace Electromagnetic.Core
             Scribe_Values.Look<bool>(ref this.newBorn, "newBorn", false, false);
             Scribe_Values.Look<bool>(ref this.starter, "starter", false, false);
             Scribe_Values.Look<bool>(ref this.openingBasicAbility, "openingBasicAbility", false, false);
+            Scribe_Values.Look(ref this.atomSplitConstruction, "atomSplitConstruction", false, false);
             Scribe_Values.Look<bool>(ref this.SelfDestruction, "selfdestruction", false, false);
             Scribe_Values.Look<bool>(ref this.SDWeak, "sdweak", false, false);
             Scribe_Values.Look<bool>(ref this.SDRecharge, "sdrecharge", false, false);
@@ -744,6 +745,7 @@ namespace Electromagnetic.Core
             {
                 /*Log.Warning($"now MAC: {meleeAttackCounter} NMC: {nonMeleeCounter}");*/
                 if (!this.pawn.IsHavePowerRoot()) PowerRootUtillity.powerRootCacheMap.Add(this.pawn, this);
+                if (this.energy.AvailableLevel < 75 && atomSplitConstruction == true) atomSplitConstruction = false;
                 if (!SDRecharge)
                 {
                     this.energy.EnergyRecharge();
@@ -806,6 +808,8 @@ namespace Electromagnetic.Core
         public List<RWrd_RouteDef> routes;
 
         public bool openingBasicAbility = false;
+
+        public bool atomSplitConstruction = false;
 
         public bool reeStartInit = false;
 

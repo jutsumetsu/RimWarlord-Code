@@ -252,6 +252,15 @@ namespace Electromagnetic.UI
                 {
                     listing_Standard.CheckboxLabeled("RWrd_NoGeneralTrain".Translate(), ref this.root.noGeneralTrain);
                     listing_Standard.CheckboxLabeled("RWrd_NoFightDeath".Translate(), ref this.root.noFightDeath);
+                    if (this.root.energy.AvailableLevel >= 75)
+                    {
+                        bool atomSplitConstruction = this.root.atomSplitConstruction;
+                        listing_Standard.CheckboxLabeled(
+                            "RWrd_AtomSplitConstruction".Translate(),
+                            ref atomSplitConstruction,
+                            "RWrd_AtomSplitConstructionTip".Translate());
+                        this.root.atomSplitConstruction = atomSplitConstruction;
+                    }
                 }
                 //力量体系介绍按钮
                 if (IsMyPeople)

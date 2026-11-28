@@ -100,6 +100,7 @@
     <Compile Include="GameComponents\GameComponent_ElectromagneticEnvironment.cs" />
     <Compile Include="GameComponents\GameComponent_RWrdDirector.cs" />
     <Compile Include="GameComponents\GameComponent_RWrdVassal.cs" />
+    <Compile Include="HarmonyPatchs\AtomSplitConstructionPatches.cs" />
     <Compile Include="HarmonyPatchs\DevourPatch.cs" />
     <Compile Include="HarmonyPatchs\HighTitlePatches.cs" />
     <Compile Include="HarmonyPatchs\QuestPatch.cs" />
@@ -137,6 +138,7 @@
     <Compile Include="UI\CompatibilityTool.cs" />
     <Compile Include="UI\DialogColorPicker.cs" />
     <Compile Include="UI\DialogXenoType.cs" />
+    <Compile Include="UI\Dialog_MealIngredients.cs" />
     <Compile Include="UI\Dialog_RenameHighTitle.cs" />
     <Compile Include="UI\Dialog_SelectHeir.cs" />
     <Compile Include="UI\Dialog_WargodAscension.cs" />

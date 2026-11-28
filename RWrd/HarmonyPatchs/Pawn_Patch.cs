@@ -28,6 +28,10 @@ namespace Electromagnetic.HarmonyPatchs
             public static void GainTraitPostFix(TraitSet __instance, Trait trait)
             {
                 Pawn pawn = Traverse.Create(__instance).Field("pawn").GetValue<Pawn>();
+                if (pawn == null || pawn.health == null)
+                {
+                    return;
+                }
                 if (trait.def == RWrd_DefOf.RWrd_Gifted && pawn.RaceProps.Humanlike)
                 {
                     if (!pawn.IsHavePowerRoot())
@@ -712,6 +716,100 @@ namespace Electromagnetic.HarmonyPatchs
             private static bool Prefix(LocalTargetInfo target)
             {
                 return !target.Pawn.IsDevourImmune();
+            }
+        }
+        //终极强者不死于灵能
+        [HarmonyPatch(typeof(MentalStateHandler), nameof(MentalStateHandler.TryStartMentalState))]
+        internal static class MentalStateHandler_UltimateBarrierPatch
+        {
+            [HarmonyPrefix]
+            private static bool Prefix(MentalStateHandler __instance, MentalStateDef stateDef,
+                bool causedByMood, Pawn otherPawn, bool causedByDamage, bool causedByPsycast)
+            {
+                Pawn pawn = Traverse.Create(__instance).Field("pawn").GetValue<Pawn>();
+                if (pawn == null || !pawn.IsUltimate() || stateDef == null)
+                {
+                    return true;
+                }
+                if (!(stateDef.IsAggro || stateDef.beginLetterDef == LetterDefOf.NegativeEvent))
+                {
+                    return true;
+                }
+                if (causedByMood || causedByDamage)
+                {
+                    return true;
+                }
+                return otherPawn == null && !causedByPsycast;
+            }
+        }
+        [HarmonyPatch(typeof(CompTargetEffect_Berserk), nameof(CompTargetEffect_Berserk.DoEffectOn))]
+        internal static class CompTargetEffect_Berserk_BarrierPatch
+        {
+            [HarmonyPrefix]
+            private static bool Prefix(Thing target)
+            {
+                return !(target is Pawn pawn && pawn.IsUltimate());
+            }
+        }
+        [HarmonyPatch(typeof(CompTargetEffect_Manhunter), nameof(CompTargetEffect_Manhunter.DoEffectOn))]
+        internal static class CompTargetEffect_Manhunter_BarrierPatch
+        {
+            [HarmonyPrefix]
+            private static bool Prefix(Thing target)
+            {
+                return !(target is Pawn pawn && pawn.IsUltimate());
+            }
+        }
+        //终极强者不会倒地
+        [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.ShouldBeDowned))]
+        internal static class Patch_ShouldBeDowned
+        {
+            [HarmonyPostfix]
+            private static void Postfix(Pawn_HealthTracker __instance, ref bool __result)
+            {
+                Pawn pawn = Traverse.Create(__instance).Field("pawn").GetValue<Pawn>();
+                if (__result && pawn != null && pawn.IsUltimate())
+                {
+                    __result = false;
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(Pawn_HealthTracker), "MakeDowned")]
+        internal static class Patch_MakeDowned
+        {
+            [HarmonyPrefix]
+            private static bool Prefix(Pawn_HealthTracker __instance)
+            {
+                Pawn pawn = Traverse.Create(__instance).Field("pawn").GetValue<Pawn>();
+                return pawn == null || !pawn.IsUltimate();
+            }
+        }
+
+        [HarmonyPatch(typeof(Pawn), nameof(Pawn.Downed), MethodType.Getter)]
+        internal static class Patch_Pawn_Downed
+        {
+            [HarmonyPostfix]
+            private static void Postfix(Pawn __instance, ref bool __result)
+            {
+                if (__result && __instance != null && __instance.IsUltimate())
+                {
+                    __result = false;
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.Downed), MethodType.Getter)]
+        internal static class Patch_HealthTracker_Downed
+        {
+            [HarmonyPostfix]
+            private static void Postfix(Pawn_HealthTracker __instance, ref bool __result)
+            {
+                Pawn pawn = Traverse.Create(__instance).Field("pawn").GetValue<Pawn>();
+                if (__result && pawn != null && pawn.IsUltimate())
+                {
+                    __result = false;
+                }
             }
         }
         //磁场强者会飞

@@ -44,6 +44,20 @@ namespace Electromagnetic.Core
             }
         }
         /// <summary>
+        /// 是终极强者吗
+        /// </summary>
+        /// <param name="pawn"></param>
+        /// <returns></returns>
+        public static bool IsUltimate(this Pawn pawn)
+        {
+            if (!pawn.IsHavePowerRoot())
+            {
+                return false;
+            }
+            Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
+            return root != null && root.energy != null && root.energy.IsUltimate;
+        }
+        /// <summary>
         /// 获取角色力量之源数据
         /// </summary>
         /// <param name="pawn"></param>

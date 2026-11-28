@@ -38,7 +38,7 @@ namespace Electromagnetic.Abilities
 
         public static float Cost(ThingDef def, RWrd_AbilityBase atomSplit)
         {
-            float offset = atomSplit != null ? atomSplit.mastery / 100f * 0.5f : 0f;
+            float offset = atomSplit != null ? Dialog_SelectThings.ResolveOffset(atomSplit.pawn.GetPowerRoot(), atomSplit.mastery) : 0f;
             return Dialog_SelectThings.CalculateValueToShow(def, offset);
         }
     }
