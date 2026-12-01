@@ -128,7 +128,7 @@ namespace Electromagnetic.Quests
                         allowGoodwill = true,
                         allowRoyalFavor = false,
                         giverFaction = issuer,
-                        rewardValue = 300f + target.GetPowerRoot().energy.level * 50f
+                        rewardValue = 300f + target.GetPowerRoot().energy.AvailableLevel * 50f
                     },
                     bountySuccessSignal,
                     null, null, null, null,

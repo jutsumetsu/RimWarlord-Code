@@ -30,7 +30,7 @@ namespace Electromagnetic.Abilities
             num *= Ability.outputPower;
             if (root.SelfDestruction)
             {
-                DamageInfo dinfo = new DamageInfo(DamageDefOf.Bomb, (float)num * 10, Caster.GetPowerRoot().energy.completerealm * 4, -1f, this.Caster);
+                DamageInfo dinfo = new DamageInfo(DamageDefOf.Bomb, (float)num * 100, Caster.GetPowerRoot().energy.completerealm * 4, -1f, this.Caster);
                 Tools.MillionHp(Caster, pawn, dinfo);
             }
             else

@@ -135,6 +135,187 @@ namespace Electromagnetic.Core
             return damageAmount;
         }
         /// <summary>
+        /// 对单个部位造成绕过护甲/减伤的固定伤害；返回实际扣除量。
+        /// </summary>
+        public static float ApplyTrueDamage(Pawn pawn, BodyPartRecord part, float amount, DamageDef damageDef, Thing instigator = null)
+        {
+            if (pawn == null || pawn.Dead || part == null || damageDef == null || amount <= 0f) return 0f;
+            if (WargodDeathUtility.HasDyingHediff(pawn)) return 0f;
+            if (instigator is Pawn attacker && WargodDeathUtility.HasDyingHediff(attacker)) return 0f;
+
+            float partHealth = pawn.health.hediffSet.GetPartHealth(part);
+            if (partHealth <= 0f) return 0f;
+
+            float applied = Mathf.Min(amount, partHealth);
+            HediffDef injuryDef = HealthUtility.GetHediffDefFromDamage(damageDef, pawn, part);
+            if (injuryDef == null) injuryDef = damageDef.hediff;
+            if (injuryDef == null) return 0f;
+
+            Hediff_Injury injury = HediffMaker.MakeHediff(injuryDef, pawn, part) as Hediff_Injury;
+            if (injury == null) return 0f;
+            injury.Severity = applied;
+
+            DamageInfo dinfo = new DamageInfo(
+                def: damageDef,
+                amount: applied,
+                armorPenetration: 0f,
+                instigator: instigator,
+                hitPart: part,
+                instigatorGuilty: false);
+            pawn.health.AddHediff(injury, null, dinfo, null);
+
+            return applied;
+        }
+        public static bool IsPartDestroyed(Pawn pawn, BodyPartRecord part)
+        {
+            if (pawn == null || part == null) return true;
+            return pawn.health.hediffSet.PartIsMissing(part)
+                || pawn.health.hediffSet.GetPartHealth(part) <= 0f;
+        }
+
+        private static BodyPartRecord FindBodyPart(Pawn pawn, string defName)
+        {
+            if (pawn == null || pawn.RaceProps == null || pawn.RaceProps.body == null) return null;
+            return pawn.RaceProps.body.AllParts.FirstOrDefault(p => p.def.defName == defName);
+        }
+
+        private static BodyPartRecord FindBrain(Pawn pawn)
+        {
+            if (pawn == null || pawn.RaceProps == null || pawn.RaceProps.body == null) return null;
+            return pawn.RaceProps.body.AllParts.FirstOrDefault(p =>
+                p.def.tags != null && p.def.tags.Contains(BodyPartTagDefOf.ConsciousnessSource));
+        }
+
+        private static BodyPartRecord FindHeart(Pawn pawn)
+        {
+            return FindBodyPart(pawn, "Heart");
+        }
+
+        private static float HandCoverage(Pawn pawn)
+        {
+            BodyPartRecord hand = pawn?.RaceProps?.body?.AllParts
+                .FirstOrDefault(p => p.def == BodyPartDefOf.Hand);
+            return hand != null ? hand.coverageAbs : 0.14f;
+        }
+
+        private const float RibcageOpenFraction = 0.25f;
+
+        public static bool IsShellOpen(Pawn pawn, BodyPartRecord shell)
+        {
+            if (pawn == null || shell == null) return true;
+            if (IsPartDestroyed(pawn, shell)) return true;
+
+            float max = shell.def.GetMaxHealth(pawn);
+            if (max <= 0f) return true;
+            float lost = 1f - pawn.health.hediffSet.GetPartHealth(shell) / max;
+
+            float threshold;
+            if (shell.def.defName == "Ribcage")
+            {
+                threshold = RibcageOpenFraction;
+            }
+            else
+            {
+                float shellCoverage = shell.coverageAbs;
+                if (shellCoverage <= 0f) return true;
+                threshold = Mathf.Clamp01(HandCoverage(pawn) / shellCoverage);
+            }
+            return lost >= threshold;
+        }
+
+        private static bool TryGetRegion(Pawn pawn, string shellDefName,
+            out BodyPartRecord shell, out BodyPartRecord vital)
+        {
+            shell = FindBodyPart(pawn, shellDefName);
+            vital = shellDefName == "Skull" ? FindBrain(pawn) : FindHeart(pawn);
+            if (shell == null || vital == null) return false;
+            if (IsPartDestroyed(pawn, vital)) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// 精准命中率：MeleeHitChance + 双方 level/complete realm 差值修正。
+        /// </summary>
+        public static bool ShouldPreciseHit(Pawn attacker, Pawn victim)
+        {
+            if (attacker == null || victim == null || victim.Dead) return false;
+            if (!attacker.IsHavePowerRoot() || !victim.IsHavePowerRoot()) return false;
+            if (attacker == victim) return false;
+
+            Hediff_RWrd_PowerRoot aRoot = attacker.GetPowerRoot();
+            Hediff_RWrd_PowerRoot vRoot = victim.GetPowerRoot();
+            if (aRoot?.energy == null || vRoot?.energy == null) return false;
+
+            int levelDifference = aRoot.energy.AvailableLevel + aRoot.energy.FinalLevelOffset
+                - vRoot.energy.AvailableLevel - vRoot.energy.FinalLevelOffset;
+            int crDifference = aRoot.energy.AvailableCompleteRealm() - vRoot.energy.AvailableCompleteRealm();
+            float levelGap = Mathf.Clamp(levelDifference, -20f, 20f);
+            float realmGap = Mathf.Clamp(crDifference, -40f, 40f);
+
+            StatDef stat = StatDefOf.MeleeHitChance;
+            float baseScore = attacker.GetStatValue(stat, false);
+            float adjustedBase = baseScore + levelGap + realmGap;
+            float chance = stat.postProcessCurve != null
+                ? Mathf.Clamp01(stat.postProcessCurve.Evaluate(adjustedBase))
+                : Mathf.Clamp01(adjustedBase / 100f);
+            return Rand.Chance(chance);
+        }
+
+        /// <summary>
+        /// 磁场强者对磁场强者时返回当前应命中的外层或已开壳内层；返回 null 表示保持原版随机。
+        /// forcePrecise=true 用于一百万匹，跳过命中率掷骰。
+        /// </summary>
+        public static BodyPartRecord SelectHitPart(Pawn attacker, Pawn victim, bool forcePrecise = false)
+        {
+            Hediff_RWrd_PowerRoot aRoot = attacker.GetPowerRoot();
+            if (attacker.MentalStateDef == MentalStateDefOf.SocialFighting && aRoot != null && aRoot.noFightDeath)
+            {
+                return null;
+            }
+            if (attacker == null || victim == null || victim.Dead) return null;
+            if (!attacker.IsHavePowerRoot() || !victim.IsHavePowerRoot()) return null;
+            if (attacker == victim) return null;
+            if (victim.GetPowerRoot().energy.AvailableLevel < 50) return null;
+            if (!forcePrecise && !ShouldPreciseHit(attacker, victim)) return null;
+
+            bool hasFace = TryGetRegion(victim, "Skull", out BodyPartRecord skull, out BodyPartRecord brain);
+            bool hasChest = TryGetRegion(victim, "Ribcage", out BodyPartRecord ribcage, out BodyPartRecord heart);
+            if (!hasFace && !hasChest) return null;
+
+            if (hasFace && hasChest)
+            {
+                bool faceOpen = IsShellOpen(victim, skull);
+                bool chestOpen = IsShellOpen(victim, ribcage);
+                if (faceOpen && chestOpen) return Rand.Chance(0.5f) ? brain : heart;
+                if (faceOpen) return brain;
+                if (chestOpen) return heart;
+                return Rand.Chance(0.5f) ? skull : ribcage;
+            }
+            if (hasFace) return IsShellOpen(victim, skull) ? brain : skull;
+            return IsShellOpen(victim, ribcage) ? heart : ribcage;
+        }
+
+        /// <summary>
+        /// 外壳对应的内层和冲击传导比例：Skull→Brain 0.1%~1%，Ribcage→Heart 5%~15%。
+        /// </summary>
+        public static BodyPartRecord GetImpactVital(Pawn victim, BodyPartRecord shell, out float ratio)
+        {
+            ratio = 0f;
+            if (victim == null || shell == null) return null;
+
+            if (shell.def.defName == "Skull")
+            {
+                ratio = Rand.Range(0.001f, 0.01f);
+                return FindBrain(victim);
+            }
+            if (shell.def.defName == "Ribcage")
+            {
+                ratio = Rand.Range(0.05f, 0.15f);
+                return FindHeart(victim);
+            }
+            return null;
+        }
+        /// <summary>
         /// 近战一次命中的预期伤害；不含 0.8~1.2 随机浮动
         /// </summary>
         public static float ExpectedMeleeDamage(Pawn pawn)
@@ -170,7 +351,7 @@ namespace Electromagnetic.Core
             if (pawn == null) return 0;
             Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
             if (root == null || root.energy == null) return 0;
-            float radius = 0.7f + (float)Math.Ceiling(root.energy.level / 20f) * 0.5f;
+            float radius = 0.7f + (float)Math.Ceiling(root.energy.AvailableLevel / 20f) * 0.5f;
             radius *= RWrdSettings.WaveRangeFactor * root.energy.waveRange;
             radius = Math.Min(radius, 56);
             return radius;
@@ -282,12 +463,20 @@ namespace Electromagnetic.Core
                 bool VUltimate = Vroot.energy.IsUltimate;
                 if (VUltimate)
                 {
+                    if (dinfo != null)
+                    {
+                        MHPTakeDamage((DamageInfo)dinfo, caster, victim);
+                    }
+                    if (!victim.Dead && CUltimate)
+                    {
+                        victim.Kill(dinfo);
+                    }
                 }
                 else
                 {
                     if (dinfo != null)
                     {
-                        victim.TakeDamage((DamageInfo)dinfo);
+                        MHPTakeDamage((DamageInfo)dinfo, caster, victim);
                     }
                     if (!victim.Dead)
                     {
@@ -299,7 +488,7 @@ namespace Electromagnetic.Core
             {
                 if (dinfo != null)
                 {
-                    victim.TakeDamage((DamageInfo)dinfo);
+                    MHPTakeDamage((DamageInfo)dinfo, caster, victim);
                 }
                 if (!victim.Dead)
                 {
@@ -310,6 +499,7 @@ namespace Electromagnetic.Core
             {
                 int reduceEnergy = Croot.energy.MaxEnergy >= 5000 ? Mathf.CeilToInt(Croot.energy.MaxEnergy * 0.25f) : 1000;
                 Croot.energy.SetEnergy(-reduceEnergy);
+                Croot.SDTolerance += 1;
                 Croot.SDRecharge = true;
                 Croot.SDRechargeTime = 60;
             }
@@ -341,6 +531,24 @@ namespace Electromagnetic.Core
                 Croot.SDWeak = true;
             }
             Croot.SelfDestruction = false;
+        }
+        private static void MHPTakeDamage(DamageInfo dinfo, Pawn caster, Pawn victim)
+        {
+            DamageInfo value = (DamageInfo)dinfo;
+            BodyPartRecord part = Tools.SelectHitPart(caster, victim, true);
+            if (part != null)
+            {
+                float applied = Tools.ApplyTrueDamage(victim, part, value.Amount, value.Def, caster);
+                BodyPartRecord vital = Tools.GetImpactVital(victim, part, out float ratio);
+                if (vital != null && !Tools.IsPartDestroyed(victim, vital))
+                {
+                    Tools.ApplyTrueDamage(victim, vital, applied * ratio, value.Def, caster);
+                }
+            }
+            else
+            {
+                victim.TakeDamage(value);
+            }
         }
         /// <summary>
         /// 生成区间[min, max]内符合正态分布的随机数
@@ -599,6 +807,26 @@ namespace Electromagnetic.Core
                 Messages.Message(gender.ToString(), MessageTypeDefOf.SilentInput);
                 pawn.SetDirty();
             }
+        }
+        public static void SpawnFragment(Pawn pawn)
+        {
+            if (pawn == null || pawn.Map == null) return;
+            SpawnFragment(pawn.Map, pawn.DrawPos);
+        }
+
+        public static void SpawnFragment(Map map, Vector3 pos)
+        {
+            if (map == null) return;
+
+            FleckCreationData data = FleckMaker.GetDataStatic(
+                pos + new Vector3(Rand.Range(-0.2f, 0.2f), 0f, Rand.Range(-0.2f, 0.2f)),
+                map,
+                FleckDefOf.MicroSparks,
+                Rand.Range(0.8f, 1.2f));
+            data.rotationRate = Rand.Range(-12f, 12f);
+            data.velocityAngle = (float)Rand.Range(35, 45);
+            data.velocitySpeed = Rand.Range(0.5f, 0.7f);
+            map.flecks.CreateFleck(data);
         }
         private static IEnumerable<BodyPartRecord> HittablePartsViolence(HediffSet bodyModel)
         {

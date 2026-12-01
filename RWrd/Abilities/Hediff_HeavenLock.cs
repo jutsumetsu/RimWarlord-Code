@@ -13,7 +13,7 @@ namespace Electromagnetic.Abilities
         public override void PostMake()
         {
             base.PostMake();
-            this.casterLevel = root.energy.level + root.energy.FinalLevel;
+            this.casterLevel = root.energy.AvailableLevel + root.energy.FinalLevel;
             this.casterCompleteRealm = root.energy.completerealm;
         }
         public override void PostRemoved()
@@ -48,7 +48,7 @@ namespace Electromagnetic.Abilities
                 if (Find.TickManager.TicksGame % 180 == 0)
                 {
                     bool ultimate = energy1.IsUltimate;
-                    bool breakthrough = (energy1.level + energy1.FinalLevel) >= this.casterLevel && energy1.completerealm >= this.casterCompleteRealm && !this.surpriseAttack;
+                    bool breakthrough = (energy1.AvailableLevel + energy1.FinalLevel) >= this.casterLevel && energy1.completerealm >= this.casterCompleteRealm && !this.surpriseAttack;
                     if (ultimate || breakthrough)
                     {
                         this.RemoveThis();

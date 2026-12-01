@@ -20,13 +20,13 @@ namespace Electromagnetic.HarmonyPatchs
             return AccessTools.Method("EBF.EBFEndpoints:GetMaxHealthWithEBF", null, null);
         }
         [HarmonyPostfix]
-        public static void Postfix(Pawn pawn, ref float __result)
+        public static void Postfix(BodyPartRecord record, Pawn pawn, ref float __result)
         {
             if (pawn.IsHavePowerRoot())
             {
                 Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
                 int pff = root.energy.PowerFlowFactor();
-                int level = root.energy.level + root.energy.FinalLevelOffset + 1;
+                int level = root.energy.AvailableLevel + root.energy.FinalLevelOffset + 1;
                 int multiplier = pff + level;
                 if (root.energy.IsUltimate)
                 {
@@ -34,6 +34,11 @@ namespace Electromagnetic.HarmonyPatchs
                     __result += Mathf.Floor(root.energy.PowerEnergy);
                 }
                 __result *= multiplier;
+                if (root.energy.AvailableLevel >= 50)
+                {
+                    if (Pawn_Patch.shellParts.Contains(record.def.defName)) __result *= 10;
+                    if (record.def.defName == "Heart") __result *= 5;
+                }
             }
         }
     }

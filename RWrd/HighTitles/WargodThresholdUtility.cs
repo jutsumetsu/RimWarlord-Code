@@ -35,7 +35,7 @@ namespace Electromagnetic.HighTitles
             {
                 return false;
             }
-            return root.energy.level >= WargodThreshold;
+            return root.energy.AvailableLevel >= WargodThreshold;
         }
     }
 }

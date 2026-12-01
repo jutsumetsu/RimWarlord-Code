@@ -33,6 +33,7 @@ namespace Electromagnetic.Setting
         public static bool DirectorChoicesWaitForText = true;
 
         public static bool AllowAnyFactionVassal = false;
+        public static bool EnableWargodDeathSystem = true;
         public override void ExposeData()
         {
             Scribe_Values.Look(ref EnableExpCorrectionFactor, "enableexpcorrectionfactor", true);
@@ -52,6 +53,7 @@ namespace Electromagnetic.Setting
 
             Scribe_Values.Look(ref AllowAnyFactionVassal, "allowanyfactionvassal", false);
             Scribe_Values.Look(ref DisabledWeaponDestruction, "disabledWeaponDestruction", false);
+            Scribe_Values.Look(ref EnableWargodDeathSystem, "enablewargoddeathsystem", true);
             base.ExposeData();
         }
     }

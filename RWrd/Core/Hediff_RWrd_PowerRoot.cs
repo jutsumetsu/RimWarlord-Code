@@ -639,7 +639,7 @@ namespace Electromagnetic.Core
             {
                 //NPC生成
                 this.energy.level = this.InitialLevel(this.Qigong || this.newBorn, this.starter);
-                this.energy.powerflow = UnityEngine.Random.Range(3, 51) * 10000;
+                this.energy.powerflow = UnityEngine.Random.Range(7, 51) * 10000;
                 this.MartialTalent = this.InitialMartialTalent();
                 this.energy.completerealm = this.InitialCompleteRealm();
                 this.energy.trainDesireFactor = UnityEngine.Random.Range(1, 51);
@@ -680,6 +680,7 @@ namespace Electromagnetic.Core
             Scribe_Values.Look<bool>(ref this.SDRecharge, "sdrecharge", false, false);
             Scribe_Values.Look<int>(ref this.SDTolerance, "sdtolerance", 0, false);
             Scribe_Values.Look<int>(ref this.abilitysetIndex, "abilitysetIndex", 0, false);
+            Scribe_Values.Look<bool>(ref this.protectApparel, "protectApparel", true, false);
             Scribe_Collections.Look<RWrd_RouteDef>(ref this.routes, "routes", LookMode.Def, Array.Empty<object>());
             Scribe_Collections.Look<AbilitySet>(ref this.abilitySets, "abilitysets", LookMode.Deep, Array.Empty<object>());
             bool flag = Scribe.mode == LoadSaveMode.PostLoadInit;
@@ -745,7 +746,12 @@ namespace Electromagnetic.Core
             {
                 /*Log.Warning($"now MAC: {meleeAttackCounter} NMC: {nonMeleeCounter}");*/
                 if (!this.pawn.IsHavePowerRoot()) PowerRootUtillity.powerRootCacheMap.Add(this.pawn, this);
+                this.EnsurePermanentCellRecombination();
                 if (this.energy.AvailableLevel < 75 && atomSplitConstruction == true) atomSplitConstruction = false;
+                if (this.protectApparel && !this.pawn.IsPlayerControlled && this.energy != null && this.energy.energy < this.pawn.GetRWrdSelfHealEnergyCost() + 100f)
+                {
+                    this.protectApparel = false;
+                }
                 if (!SDRecharge)
                 {
                     this.energy.EnergyRecharge();
@@ -784,6 +790,26 @@ namespace Electromagnetic.Core
                 }
             }
         }
+        private void EnsurePermanentCellRecombination()
+        {
+            if (this.energy == null || !this.energy.IsUltimate || this.pawn.Dead) return;
+
+            Hediff_CellRecombination cell = this.pawn.health.hediffSet
+                .GetFirstHediffOfDef(RWrd_DefOf.RWrd_CellRecombination) as Hediff_CellRecombination;
+            if (cell == null)
+            {
+                cell = (Hediff_CellRecombination)HediffMaker.MakeHediff(RWrd_DefOf.RWrd_CellRecombination, this.pawn);
+                cell.root = this;
+                cell.permanent = true;
+                cell.comps.RemoveAll(c => c is HediffComp_Disappears);
+                this.pawn.health.AddHediff(cell, null, null, null);
+                return;
+            }
+
+            cell.root = this;
+            cell.permanent = true;
+            cell.comps.RemoveAll(c => c is HediffComp_Disappears);
+        }
         private Command_ActionWithFloat _cachedReloadCommand;
 
         public int meleeAttackCounter = 0;
@@ -801,6 +827,10 @@ namespace Electromagnetic.Core
         public bool Qigong = false;
         public bool noGeneralTrain = false;
         public bool noFightDeath = true;
+        public bool protectApparel = true;
+
+        public bool pendingMeleeExp;
+        public int pendingMeleeExpTick = -1;
 
         public bool newBorn = false;
         public bool starter = false;

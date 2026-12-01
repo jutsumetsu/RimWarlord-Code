@@ -251,6 +251,8 @@ namespace Electromagnetic.UI
                 if (IsMyPeople || DebugSettings.godMode)
                 {
                     listing_Standard.CheckboxLabeled("RWrd_NoGeneralTrain".Translate(), ref this.root.noGeneralTrain);
+
+                    listing_Standard.CheckboxLabeled("RWrd_ProtectApparel".Translate(), ref this.root.protectApparel, "RWrd_ProtectApparelDesc".Translate());
                     listing_Standard.CheckboxLabeled("RWrd_NoFightDeath".Translate(), ref this.root.noFightDeath);
                     if (this.root.energy.AvailableLevel >= 75)
                     {

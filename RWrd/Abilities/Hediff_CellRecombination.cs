@@ -12,9 +12,17 @@ namespace Electromagnetic.Abilities
 {
     public class Hediff_CellRecombination : Hediff_TargetBase
     {
-        public override void PostTick()
+        public bool permanent;
+
+        public override void ExposeData()
         {
-            base.PostTick();
+            base.ExposeData();
+            Scribe_Values.Look(ref permanent, "permanent", false);
+        }
+
+        public bool HealOnce()
+        {
+            if (WargodDeathUtility.HasDyingHediff(this.pawn)) return false;
             int level = 0;
             float multiper = 1;
             if (this.root != null)
@@ -22,99 +30,119 @@ namespace Electromagnetic.Abilities
                 level = this.root.energy.AvailableLevel + this.root.energy.FinalLevelOffset;
                 multiper = 1.25f - level * 0.01f;
             }
-            int timeInterval = (int)Math.Ceiling(125 * multiper);
-            bool flag = Find.TickManager.TicksGame % timeInterval == 0;
-            bool flag2 = flag;
-            if (flag2)
+            bool healed = false;
+            List<Hediff_Injury> list = this.pawn.health.hediffSet.hediffs.OfType<Hediff_Injury>().ToList<Hediff_Injury>();
+            if (list.Any())
             {
-                bool flag3 = false;
-                //伤势列表
-                List<Hediff_Injury> list = this.pawn.health.hediffSet.hediffs.OfType<Hediff_Injury>().ToList<Hediff_Injury>();
-                bool flag4 = list.Any();
-                bool flag5 = flag4;
-                if (flag5)
+                if (this.root != null)
                 {
-                    if (this.root != null)
+                    float lf1 = Mathf.Max(level - 25, 0);
+                    if (this.root.energy.IsUltimate)
                     {
-                        //随机治愈伤势
-                        int lf1 = Math.Max(level - 25, 0);
-                        if (this.root.energy.IsUltimate)
-                        {
-                            lf1 += (int)Math.Floor(this.root.energy.PowerEnergy);
-                        }
-                        int lf2 = lf1 * 2;
-                        int healPoint = (int)Math.Ceiling(UnityEngine.Random.Range(40f + lf1, 41f + lf2));
-                        int healCount = 1;
-                        if (level < 25)
-                        {
-                            healPoint = (int)Math.Ceiling(UnityEngine.Random.Range(40f + lf2, 41f + lf1));
-                            list.RandomElement<Hediff_Injury>().Heal(healPoint);
-                        }
-                        else
-                        {
-                            healCount += Mathf.FloorToInt(level / 25);
-                            for (int i = 0; i < healCount; i++)
-                            {
-                                list.RandomElement<Hediff_Injury>().Heal(healPoint);
-                            }
-                        }
+                        lf1 += Mathf.Floor(this.root.energy.PowerEnergy);
+                        lf1 *= Mathf.Floor(this.root.energy.PowerFlowFactor(true) / 2);
+                    }
+                    /*float MCF = root.pawn.GetStatValue(StatDefOf.MeleeCooldownFactor);
+                    int APS = (int)Math.Ceiling(1 / (20 * MCF));
+                    if (APS > 1) lf1 *= APS;*/
+                    float lf2 = lf1 * 2f;
+                    float healPoint = Mathf.Ceil(UnityEngine.Random.Range(40f + lf1, 41f + lf2));
+                    int healCount = 1;
+                    if (level < 25)
+                    {
+                        healPoint = Mathf.Ceil(UnityEngine.Random.Range(40f + lf2, 41f + lf1));
+                        HealInjury(list.RandomElement<Hediff_Injury>(), healPoint);
                     }
                     else
                     {
-                        list.RandomElement<Hediff_Injury>().Heal(30f);
-                    }
-                    flag3 = true;
-                }
-                else if (!flag5 && level >= 25)
-                {
-                    //缺失部位列表
-                    List<BodyPartRecord> nonMissingParts = this.pawn.health.hediffSet.GetNotMissingParts(BodyPartHeight.Undefined, BodyPartDepth.Undefined, null, null).ToList<BodyPartRecord>();
-                    List<BodyPartRecord> list2 = new List<BodyPartRecord>();
-                    if (level >= 50 || this.root.energy.completerealm >= 0.5f)
-                    {
-                        list2 = (from x in this.pawn.def.race.body.AllParts
-                                 where this.pawn.health.hediffSet.PartIsMissing(x) && nonMissingParts.Contains(x.parent) && !this.pawn.health.hediffSet.AncestorHasDirectlyAddedParts(x)
-                                 select x).ToList<BodyPartRecord>();
-                    }
-                    else
-                    {
-                        list2 = (from x in this.pawn.def.race.body.AllParts
-                                 where this.pawn.health.hediffSet.PartIsMissing(x) && nonMissingParts.Contains(x.parent) && !this.pawn.health.hediffSet.AncestorHasDirectlyAddedParts(x) && (x.depth != BodyPartDepth.Inside) && !x.IsInGroup(BodyPartGroupDefOf.Torso) && !x.IsInGroup(BodyPartGroupDefOf.UpperHead)
-                                 select x).ToList<BodyPartRecord>();
-                    }
-                    bool flag6 = list2.Any<BodyPartRecord>();
-                    bool flag7 = flag6;
-                    if (flag7)
-                    {
-                        //再生缺失部位
-                        BodyPartRecord part = list2.RandomElement<BodyPartRecord>();
-                        // 能量消耗
-                        float discount = 0.01f * (110 - level);
-                        int reduceEnergy = Mathf.CeilToInt(part.coverageAbsWithChildren * 2500 * discount);
-                        if (reduceEnergy <= root.energy.energy)
+                        healCount += Mathf.FloorToInt(level / 25);
+                        for (int i = 0; i < healCount; i++)
                         {
-                            this.pawn.health.RestorePart(part, null, true);
-                            root.energy.SetEnergy(-reduceEnergy);
-                            root.energy.SetExp(0.1f * (-reduceEnergy));
-                            if (part != null && !this.pawn.health.hediffSet.PartIsMissing(part))
-                            {
-                                //赋予再生Hediff
-                                Hediff hediff = HediffMaker.MakeHediff(RWrd_DefOf.RWrd_Regenerating, this.pawn, part);
-                                hediff.Severity = part.def.GetMaxHealth(this.pawn) - 1f;
-                                this.pawn.health.AddHediff(hediff, null, null, null);
-                            }
-                            flag3 = true;
+                            HealInjury(list.RandomElement<Hediff_Injury>(), healPoint);
                         }
                     }
                 }
-                bool flag8 = flag3;
-                bool flag9 = flag8;
-                if (flag9)
+                else
                 {
-                    //生成治愈十字特效
-                    FleckMaker.ThrowMetaIcon(this.pawn.Position, this.pawn.Map, FleckDefOf.HealingCross, 0.42f);
+                    HealInjury(list.RandomElement<Hediff_Injury>(), 30f);
+                }
+                healed = true;
+            }
+            else if (level >= 25)
+            {
+                List<BodyPartRecord> nonMissingParts = this.pawn.health.hediffSet.GetNotMissingParts(BodyPartHeight.Undefined, BodyPartDepth.Undefined, null, null).ToList<BodyPartRecord>();
+                List<BodyPartRecord> list2;
+                if (level >= 50 || this.root.energy.completerealm >= 0.5f)
+                {
+                    list2 = (from x in this.pawn.def.race.body.AllParts
+                             where this.pawn.health.hediffSet.PartIsMissing(x) && nonMissingParts.Contains(x.parent) && !this.pawn.health.hediffSet.AncestorHasDirectlyAddedParts(x)
+                             select x).ToList<BodyPartRecord>();
+                }
+                else
+                {
+                    list2 = (from x in this.pawn.def.race.body.AllParts
+                             where this.pawn.health.hediffSet.PartIsMissing(x) && nonMissingParts.Contains(x.parent) && !this.pawn.health.hediffSet.AncestorHasDirectlyAddedParts(x) && (x.depth != BodyPartDepth.Inside) && !x.IsInGroup(BodyPartGroupDefOf.Torso) && !x.IsInGroup(BodyPartGroupDefOf.UpperHead)
+                             select x).ToList<BodyPartRecord>();
+                }
+                if (list2.Any())
+                {
+                    BodyPartRecord part = list2.RandomElement<BodyPartRecord>();
+                    float discount = 0.01f * (110 - level);
+                    int reduceEnergy = Mathf.CeilToInt(part.coverageAbsWithChildren * 2500 * discount);
+                    if (reduceEnergy <= this.root.energy.energy)
+                    {
+                        this.pawn.health.RestorePart(part, null, true);
+                        this.root.energy.SetEnergy(-reduceEnergy);
+                        this.root.energy.SetExp(0.1f * (-reduceEnergy));
+                        if (part != null && !this.pawn.health.hediffSet.PartIsMissing(part))
+                        {
+                            Hediff hediff = HediffMaker.MakeHediff(RWrd_DefOf.RWrd_Regenerating, this.pawn, part);
+                            BodyPartDef bodyPart = part.def;
+                            hediff.Severity = bodyPart.GetMaxHealth(this.pawn) - 1f;
+                            if (bodyPart.defName == "Heart") hediff.Severity -= bodyPart.GetMaxHealth(this.pawn) * 0.5f;
+                            if (bodyPart.defName != "Brain") this.pawn.health.AddHediff(hediff, null, null, null);
+                        }
+                        healed = true;
+                    }
                 }
             }
+            if (healed)
+            {
+                FleckMaker.ThrowMetaIcon(this.pawn.Position, this.pawn.Map, FleckDefOf.HealingCross, 0.42f);
+            }
+            return healed;
+        }
+
+        private static void HealInjury(Hediff_Injury injury, float healPoint)
+        {
+            int count = injury is Hediff_MergedInjury merged ? Mathf.Max(1, merged.mergedCount) : 1;
+            injury.Heal(healPoint * count);
+        }
+
+        public override void PostTick()
+        {
+            base.PostTick();
+            float multiper = 1;
+            if (this.root != null)
+            {
+                int level = this.root.energy.AvailableLevel + this.root.energy.FinalLevelOffset;
+                multiper = 1.25f - level * 0.01f;
+            }
+            int timeInterval = (int)Math.Ceiling(125 * multiper);
+            if (Find.TickManager.TicksGame % timeInterval == 0)
+            {
+                HealOnce();
+            }
+        }
+    }
+    public class Hediff_MergedInjury : Hediff_Injury
+    {
+        public int mergedCount = 1;
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            Scribe_Values.Look(ref mergedCount, "mergedCount", 1);
         }
     }
 }

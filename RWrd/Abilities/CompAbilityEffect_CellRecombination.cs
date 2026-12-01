@@ -73,7 +73,7 @@ namespace Electromagnetic.Abilities
         {
             if (target.Pawn == this.Caster)
             {
-                return true;
+                return !WargodDeathUtility.HasDyingHediff(this.Caster);
             }
             if (this.Caster.Faction != null)
             {
@@ -91,6 +91,8 @@ namespace Electromagnetic.Abilities
         public override bool CanApplyOn(LocalTargetInfo target, LocalTargetInfo dest)
         {
             if (Caster.IsPlayerControlled) return true;
+            if (Caster != null && WargodDeathUtility.HasDyingHediff(Caster)) return false;
+            if (target.Pawn != null && WargodDeathUtility.HasDyingHediff(target.Pawn)) return false;
             Pawn p = target.Pawn;
             if (p == null) return false;
             if (p == Caster) return true;

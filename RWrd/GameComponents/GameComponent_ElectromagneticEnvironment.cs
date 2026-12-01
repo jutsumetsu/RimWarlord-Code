@@ -1,4 +1,6 @@
-﻿using System;
+﻿using Electromagnetic.Core;
+using Electromagnetic.UI;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -25,6 +27,15 @@ namespace Electromagnetic.GameComponents
         public EnvironmentStage stage = EnvironmentStage.Classic;
         public GameComponent_ElectromagneticEnvironment(Game game)
         {
+        }
+        public override void FinalizeInit()
+        {
+            base.FinalizeInit();
+            AtomSplitInitialize();
+        }
+        private void AtomSplitInitialize()
+        {
+            PowerRootUtillity.spawnableThings = Dialog_SelectThings.AllThingsDefs.ToList();
         }
         public override void ExposeData()
         {

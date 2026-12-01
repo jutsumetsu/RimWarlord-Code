@@ -27,6 +27,7 @@ namespace Electromagnetic.Core
         public static RWrd_RouteDef Base;
         public static RWrd_RouteDef SixSecret;
         //能力
+        public static AbilityDef RWrd_Ability_LightingBolt;
         public static AbilityDef RWrd_Ability_CellRecombination;
         public static AbilityDef RWrd_Ability_MatterHardening;
         public static AbilityDef RWrd_Ability_AtomSplit;
@@ -84,6 +85,9 @@ namespace Electromagnetic.Core
         public static HediffDef RWrd_ExplosiveEnergy;
         public static HediffDef RWrd_AsuraFormula;
         public static HediffDef RWrd_ProtectiveForceHediff;
+        public static HediffDef RWrd_CellRecombination;
+        public static HediffDef RWrd_WargodDefiance;
+        public static HediffDef RWrd_WargodDying;
         [MayRequire("pathfinding.framework")]
         public static HediffDef RWrd_Flight;
         [MayRequire("pathfinding.framework")]

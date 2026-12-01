@@ -271,7 +271,7 @@ namespace Electromagnetic.Core
                 {
                     return (int)this.powerflow;
                 }
-                return (int)(this.powerflow * this.pawn.GetHeartHealthPercent());
+                return (int)(this.powerflow * Math.Max(this.pawn.GetHeartHealthPercent(), 0.2));
             }
         }
         /// <summary>
@@ -671,7 +671,7 @@ namespace Electromagnetic.Core
         {
             get
             {
-                return this.PowerFlow / 100;
+                return Mathf.Max(this.PowerFlow / 100, 500);
             }
         }
         /// <summary>

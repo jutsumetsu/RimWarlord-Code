@@ -47,7 +47,7 @@ namespace Electromagnetic.Abilities
         //能量消耗
         public float EnergyReduce(GlobalTargetInfo target)
         {
-            if (this.Caster.GetPowerRoot().energy.level >= 50)
+            if (this.Caster.GetPowerRoot().energy.AvailableLevel >= 50)
             {
                 return 0;
             }
@@ -113,7 +113,7 @@ namespace Electromagnetic.Abilities
         }
         private int GetRangeForPawn(Pawn caster)
         {
-            return caster.GetPowerRoot().energy.level; //大地图格子射程
+            return caster.GetPowerRoot().energy.AvailableLevel; //大地图格子射程
         }
 
         public override void Apply(GlobalTargetInfo target)

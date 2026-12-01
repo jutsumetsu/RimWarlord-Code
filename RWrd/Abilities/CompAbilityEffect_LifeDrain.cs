@@ -15,159 +15,116 @@ namespace Electromagnetic.Abilities
     {
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
-            List<Hediff_Injury> listOutside = (from x in Caster.health.hediffSet.hediffs.OfType<Hediff_Injury>()
-                                               where x.Part.depth == BodyPartDepth.Outside
-                                               select x).ToList();
-            List<Hediff_Injury> listInside = (from x in Caster.health.hediffSet.hediffs.OfType<Hediff_Injury>()
-                                              where x.Part.depth == BodyPartDepth.Inside
-                                              select x).ToList();
-            float injuryOutside = 0;
-            float injuryInside = 0;
-            for (int i = 0; i < listOutside.Count; i++)
+            if (this.Caster == null || target.Thing == null) return;
+
+            List<Hediff_Injury> listOutside = this.Caster.health.hediffSet.hediffs
+                .OfType<Hediff_Injury>()
+                .Where(x => x.Part != null && x.Part.depth == BodyPartDepth.Outside)
+                .ToList();
+            List<Hediff_Injury> listInside = this.Caster.health.hediffSet.hediffs
+                .OfType<Hediff_Injury>()
+                .Where(x => x.Part != null && x.Part.depth == BodyPartDepth.Inside)
+                .ToList();
+
+            float available = 0f;
+            for (int i = 0; i < listOutside.Count; i++) available += listOutside[i].Severity;
+            for (int i = 0; i < listInside.Count; i++) available += listInside[i].Severity;
+            if (available <= 0f) return;
+
+            float drained = 0f;
+            Pawn pawn = target.Thing as Pawn;
+            if (pawn != null)
             {
-                injuryOutside += listOutside[i].Severity;
+                drained = this.DrainPawn(pawn, available);
             }
-            for (int i = 0; i < listInside.Count; i++)
+            else
             {
-                injuryInside += listInside[i].Severity;
-            }
-
-            float targetHP = 0;
-            const int maxIterations = 100;  // 最大迭代次数，防止死循环
-
-            if (target.Thing.def.category == ThingCategory.Pawn)
-            {
-                Pawn pawn = (Pawn)target.Thing;
-                for (int i = 0; i < pawn.def.race.body.AllParts.Count; i++)
+                Plant plant = target.Thing as Plant;
+                if (plant != null)
                 {
-                    targetHP += pawn.def.race.body.AllParts[i].def.GetMaxHealth(pawn);
+                    drained = this.DrainPlant(plant, available);
                 }
-                targetHP *= pawn.health.summaryHealth.SummaryHealthPercent;
-
-                float animalReduceHP = 0;
-                int iterations = 0;
-                // 内部伤害循环
-                while (targetHP > 0 && injuryInside > 0 && iterations < maxIterations)
-                {
-                    iterations++;
-                    Hediff_Injury injuryToHeal = listInside.RandomElement<Hediff_Injury>();
-                    if (targetHP > injuryToHeal.Severity)
-                    {
-                        animalReduceHP += injuryToHeal.Severity;
-                        injuryInside -= injuryToHeal.Severity;
-                        targetHP -= injuryToHeal.Severity;
-                        injuryToHeal.Heal(injuryToHeal.Severity);
-                    }
-                    else
-                    {
-                        animalReduceHP += targetHP;
-                        injuryInside -= targetHP;
-                        injuryToHeal.Heal(targetHP);
-                        targetHP -= targetHP;
-                    }
-                    DamageInfo dinfo = new DamageInfo(
-                        def: RWrd_DefOf.RWrd_LifeDrain,
-                        amount: animalReduceHP,
-                        armorPenetration: 2,
-                        instigator: Caster,
-                        instigatorGuilty: false);
-                    pawn.TakeDamage(dinfo);
-                    animalReduceHP = 0;
-                }
-                if (iterations >= maxIterations)
-                    Log.Warning("RWrd_LifeDrain: 内部伤害循环达到最大迭代次数，可能陷入死循环，已强制退出。");
-
-                iterations = 0;
-                // 外部伤害循环
-                while (targetHP > 0 && injuryOutside > 0 && iterations < maxIterations)
-                {
-                    iterations++;
-                    Hediff_Injury injuryToHeal = listOutside.RandomElement<Hediff_Injury>();
-                    if (targetHP > injuryToHeal.Severity)
-                    {
-                        animalReduceHP += injuryToHeal.Severity;
-                        injuryOutside -= injuryToHeal.Severity;
-                        targetHP -= injuryToHeal.Severity;
-                        injuryToHeal.Heal(injuryToHeal.Severity);
-                    }
-                    else
-                    {
-                        animalReduceHP += targetHP;
-                        injuryOutside -= targetHP;
-                        injuryToHeal.Heal(targetHP);
-                        targetHP -= targetHP;
-                    }
-                    DamageInfo dinfo = new DamageInfo(
-                        def: RWrd_DefOf.RWrd_LifeDrain,
-                        amount: animalReduceHP,
-                        armorPenetration: 2,
-                        instigator: Caster,
-                        instigatorGuilty: false);
-                    pawn.TakeDamage(dinfo);
-                    animalReduceHP = 0;
-                }
-                if (iterations >= maxIterations)
-                    Log.Warning("RWrd_LifeDrain: 外部伤害循环达到最大迭代次数，可能陷入死循环，已强制退出。");
             }
 
-            if (target.Thing.def.category == ThingCategory.Plant)
+            if (drained > 0f)
             {
-                Plant plant = (Plant)target.Thing;
-                targetHP = plant.HitPoints;
-                float plantReduceHP = 0;
+                this.HealCaster(drained, listInside, listOutside);
+            }
+        }
 
-                int iterations = 0;
-                while (targetHP > 0 && injuryInside > 0 && iterations < maxIterations)
+        private float DrainPawn(Pawn pawn, float amount)
+        {
+            if (pawn == null || pawn.Dead || amount <= 0f) return 0f;
+
+            List<BodyPartRecord> parts = pawn.health.hediffSet
+                .GetNotMissingParts(BodyPartHeight.Undefined, BodyPartDepth.Undefined, null, null)
+                .Where(p => pawn.health.hediffSet.GetPartHealth(p) > 0f)
+                .ToList();
+
+            float drained = 0f;
+            int guard = 0;
+            while (amount > 0f && parts.Count > 0 && guard++ < 1000)
+            {
+                BodyPartRecord part = parts.RandomElement();
+                float applied = Tools.ApplyTrueDamage(
+                    pawn,
+                    part,
+                    amount,
+                    RWrd_DefOf.RWrd_LifeDrain,
+                    this.Caster);
+
+                if (applied <= 0f)
                 {
-                    iterations++;
-                    Hediff_Injury injuryToHeal = listInside.RandomElement<Hediff_Injury>();
-                    if (targetHP > injuryToHeal.Severity)
-                    {
-                        plantReduceHP += injuryToHeal.Severity;
-                        injuryInside -= injuryToHeal.Severity;
-                        targetHP -= injuryToHeal.Severity;
-                        injuryToHeal.Heal(injuryToHeal.Severity);
-                    }
-                    else
-                    {
-                        plantReduceHP += targetHP;
-                        injuryInside -= targetHP;
-                        injuryToHeal.Heal(targetHP);
-                        targetHP -= targetHP;
-                    }
+                    parts.Remove(part);
+                    continue;
                 }
-                if (iterations >= maxIterations)
-                    Log.Warning("RWrd_LifeDrain (Plant): 内部伤害循环达到最大迭代次数，可能陷入死循环，已强制退出。");
 
-                iterations = 0;
-                while (targetHP > 0 && injuryOutside > 0 && iterations < maxIterations)
+                drained += applied;
+                amount -= applied;
+                if (pawn.Dead) break;
+                if (pawn.health.hediffSet.GetPartHealth(part) <= 0f) parts.Remove(part);
+            }
+            return drained;
+        }
+
+        private float DrainPlant(Plant plant, float amount)
+        {
+            if (plant == null || plant.Destroyed || amount <= 0f) return 0f;
+            int damage = Mathf.Min(Mathf.CeilToInt(amount), plant.HitPoints);
+            if (damage <= 0) return 0f;
+
+            plant.HitPoints -= damage;
+            if (plant.HitPoints <= 0)
+            {
+                plant.Destroy(DestroyMode.KillFinalize);
+            }
+            return damage;
+        }
+
+        private void HealCaster(float amount, List<Hediff_Injury> inside, List<Hediff_Injury> outside)
+        {
+            HealFromList(amount, inside, out amount);
+            if (amount > 0f) HealFromList(amount, outside, out amount);
+        }
+
+        private static void HealFromList(float amount, List<Hediff_Injury> injuries, out float remaining)
+        {
+            remaining = amount;
+            while (remaining > 0f && injuries.Count > 0)
+            {
+                Hediff_Injury injury = injuries.RandomElement();
+                float heal = Mathf.Min(remaining, injury.Severity);
+                if (heal <= 0f)
                 {
-                    iterations++;
-                    Hediff_Injury injuryToHeal = listOutside.RandomElement<Hediff_Injury>();
-                    if (targetHP > injuryToHeal.Severity)
-                    {
-                        plantReduceHP += injuryToHeal.Severity;
-                        injuryOutside -= injuryToHeal.Severity;
-                        targetHP -= injuryToHeal.Severity;
-                        injuryToHeal.Heal(injuryToHeal.Severity);
-                    }
-                    else
-                    {
-                        plantReduceHP += targetHP;
-                        injuryOutside -= targetHP;
-                        injuryToHeal.Heal(targetHP);
-                        targetHP -= targetHP;
-                    }
+                    injuries.Remove(injury);
+                    continue;
                 }
-                if (iterations >= maxIterations)
-                    Log.Warning("RWrd_LifeDrain (Plant): 外部伤害循环达到最大迭代次数，可能陷入死循环，已强制退出。");
-
-                DamageInfo dinfo = new DamageInfo(
-                        def: RWrd_DefOf.RWrd_LifeDrain,
-                        amount: plantReduceHP,
-                        instigator: Caster,
-                        instigatorGuilty: false);
-                plant.TakeDamage(dinfo);
+                injury.Heal(heal);
+                remaining -= heal;
+                if (injury.Severity <= 0f || !injury.pawn.health.hediffSet.hediffs.Contains(injury))
+                {
+                    injuries.Remove(injury);
+                }
             }
         }
     }

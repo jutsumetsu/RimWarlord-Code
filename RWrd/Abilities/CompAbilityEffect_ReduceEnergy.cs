@@ -109,6 +109,20 @@ namespace Electromagnetic.Abilities
                     result = false;
                     reason = null;
                 }
+                if (this.parent.pawn.Faction != null
+                    && this.parent.pawn.Faction != Faction.OfPlayer
+                    && this.Ability.def != RWrd_DefOf.RWrd_Ability_CellRecombination
+                    && this.parent.pawn.HasRWrdTreatableCondition())
+                {
+                    float reserve = this.parent.pawn.GetRWrdSelfHealEnergyCost();
+                    float cost = -this.EnergyReduce * this.Ability.outputPower;
+                    if (reserve > 0f && root.energy.energy - cost < reserve)
+                    {
+                        result = true;
+                        reason = "RWrd_NoEnergyReserved".Translate();
+                        return result;
+                    }
+                }
             }
             else
             {

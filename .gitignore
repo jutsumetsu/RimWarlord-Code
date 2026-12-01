@@ -362,3 +362,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Local DSH and dotnet home directories
+.dsh/
+.dotnet-home/

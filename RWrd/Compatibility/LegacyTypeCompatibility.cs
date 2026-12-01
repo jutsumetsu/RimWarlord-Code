@@ -20,7 +20,9 @@ namespace Electromagnetic.Compatibility
             { "Electromagnetic.GameComponent.GameComponent_RWrdDirector", "Electromagnetic.GameComponents.GameComponent_RWrdDirector" },
             { "Electromagnetic.GameComponent.GameComponent_RWrdVassal", "Electromagnetic.GameComponents.GameComponent_RWrdVassal" },
             { "Electromagnetic.Quest.QuestPart_BaakOfferSettlement", "Electromagnetic.Quests.QuestPart_BaakOfferSettlement" },
-            { "Electromagnetic.Quest.QuestPart_BaakSpawnTarget", "Electromagnetic.Quests.QuestPart_BaakSpawnTarget" }
+            { "Electromagnetic.Quest.QuestPart_BaakSpawnTarget", "Electromagnetic.Quests.QuestPart_BaakSpawnTarget" },
+            { "Electromagnetic.Effect.GameComponent_FragmentsManager", "Electromagnetic.Compatibility.LegacyGameComponentStub" },
+            { "Electromagnetic.Effect.GameComponent_MFEnvironment", "Electromagnetic.Compatibility.LegacyGameComponentStub" }
         };
 
         public static void Install(Harmony harmony)

@@ -33,6 +33,8 @@ namespace Electromagnetic.Core
             listingStandard.CheckboxLabeled("RWrd_NoRestRequired".Translate(), ref RWrdSettings.NoRestRequired, "RWrd_NoRestRequiredDesc".Translate());
             //强者碎片
             listingStandard.CheckboxLabeled("RWrd_PowerfulPersonFragmentsEnabled".Translate(), ref RWrdSettings.PowerfulPersonFragments, "RWrd_PowerfulPersonFragmentsEnabledDesc".Translate());
+            //武神死亡系统
+            listingStandard.CheckboxLabeled("RWrd_EnableWargodDeathSystem".Translate(), ref RWrdSettings.EnableWargodDeathSystem, "RWrd_EnableWargodDeathSystemDesc".Translate());
             //武器损坏
             listingStandard.CheckboxLabeled("RWrd_DisabledWeaponDestruction".Translate(), ref RWrdSettings.DisabledWeaponDestruction, "RWrd_DisabledWeaponDestructionDesc".Translate());
 

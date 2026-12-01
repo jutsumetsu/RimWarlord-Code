@@ -14,6 +14,7 @@
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>true</DebugSymbols>
@@ -79,17 +80,28 @@
     <Compile Update="Electromagnetic\**\*.cs">
       <Namespace>Electromagnetic.$(RelativeDir.Replace('Electromagnetic\', '').Replace('\', '.').TrimEnd('.'))</Namespace>
     </Compile>
+    <Compile Include="Abilities\AbilityMode.cs" />
     <Compile Include="Abilities\ApparelRestockUtility.cs" />
     <Compile Include="Abilities\CompAbilityEffect_WorldTeleportAnomaly.cs" />
+    <Compile Include="Abilities\CompAbilityMode.cs" />
+    <Compile Include="Abilities\CompAbilityModeSelect.cs" />
+    <Compile Include="Abilities\CompProperties_AbilityModeSelect.cs" />
     <Compile Include="Abilities\HediffComp_ApparelRestock.cs" />
+    <Compile Include="Abilities\HediffComp_WargodDyingDisappears.cs" />
+    <Compile Include="Abilities\HediffComp_WargodFragments.cs" />
+    <Compile Include="Abilities\Hediff_WargodDefiance.cs" />
+    <Compile Include="Abilities\RWrd_PsyCastMode.cs" />
     <Compile Include="Compatibility\HighTitleMigration.cs" />
+    <Compile Include="Compatibility\LegacyGameComponentStub.cs" />
     <Compile Include="Compatibility\LegacyTypeCompatibility.cs" />
+    <Compile Include="Core\DebugActions_Core.cs" />
     <Compile Include="Core\JobDriver_EMApparelRestock.cs" />
     <Compile Include="Core\JobGiver_EMApparelRepair.cs" />
     <Compile Include="Core\JobGiver_EMApparelRestock.cs" />
     <Compile Include="Core\ThoughtWorker_Precept_EMPowerPresentAlter.cs" />
     <Compile Include="Core\ThoughtWorker_Precept_EMPowerPresent.cs" />
     <Compile Include="Core\ThoughtWorker_Precept_WargodPassing.cs" />
+    <Compile Include="Core\WargodDeathUtility.cs" />
     <Compile Include="Core\WorkGiver_EMSelfHeal.cs" />
     <Compile Include="Core\WorkGiver_EMTendPatient.cs" />
     <Compile Include="Factions\RWrd_FactionUtility.cs" />
@@ -103,8 +115,10 @@
     <Compile Include="HarmonyPatchs\AtomSplitConstructionPatches.cs" />
     <Compile Include="HarmonyPatchs\DevourPatch.cs" />
     <Compile Include="HarmonyPatchs\HighTitlePatches.cs" />
+    <Compile Include="HarmonyPatchs\HuntingPatches.cs" />
     <Compile Include="HarmonyPatchs\QuestPatch.cs" />
     <Compile Include="HarmonyPatchs\WargodDuelPatches.cs" />
+    <Compile Include="HarmonyPatchs\WarlordDeathPatches.cs" />
     <Compile Include="HighTitles\DebugActions_HighTitle.cs" />
     <Compile Include="HighTitles\GameComponent_WargodDuel.cs" />
     <Compile Include="HighTitles\HighTitle.cs" />
@@ -135,6 +149,7 @@
     <Compile Include="UI\BodyTool.cs" />
     <Compile Include="UI\ColorTool.cs" />
     <Compile Include="UI\ColorType.cs" />
+    <Compile Include="UI\Command_AbilityMode.cs" />
     <Compile Include="UI\CompatibilityTool.cs" />
     <Compile Include="UI\DialogColorPicker.cs" />
     <Compile Include="UI\DialogXenoType.cs" />
@@ -178,7 +193,7 @@
     <Compile Include="Abilities\CompAbilityEffect_​BodyRemold.cs" />
     <Compile Include="Abilities\CompAbilityToggle_Electromagnetic.cs" />
     <Compile Include="Abilities\CompAbilityToggle_ProtectiveForce.cs" />
-    <Compile Include="Abilities\CompAbilityToggle_Flight.cs" />
+    <Compile Include="Abilities\CompAbilityMode_Flight.cs" />
     <Compile Include="Abilities\CompProperties_AbilityGiveTargetHediff.cs" />
     <Compile Include="Abilities\CompProperties_AbilityMatterHardening.cs" />
     <Compile Include="Abilities\CompProperties_AbilityWindBlade.cs" />
@@ -227,10 +242,6 @@
     <Compile Include="Core\TrainingCategory.cs" />
     <Compile Include="Core\WarlordBackstoryDef.cs" />
     <Compile Include="Core\WorkGiver_Training.cs" />
-    <Compile Include="Effect\FragmentsWorker.cs" />
-    <Compile Include="Effect\GameComponent_FragmentsManager.cs" />
-    <Compile Include="Effect\GameComponent_MFEnvironment.cs" />
-    <Compile Include="Effect\PowerfulPersonFragments.cs" />
     <Compile Include="HarmonyPatchs\CharacterEditorPatches.cs" />
     <Compile Include="HarmonyPatchs\HarmonyInit.cs" />
     <Compile Include="HarmonyPatchs\HealthPatch.cs" />

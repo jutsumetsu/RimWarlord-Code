@@ -14,6 +14,7 @@ using System.Reflection;
 using Unity.Jobs;
 using Electromagnetic.ModExtension;
 using System.Security.Cryptography;
+using static Verse.DamageWorker;
 
 namespace Electromagnetic.HarmonyPatchs
 {
@@ -164,14 +165,14 @@ namespace Electromagnetic.HarmonyPatchs
                 else return BaakFamily.Contains(otherParent.kindDef);
             }
         }
-        //开发者看见Gizmo
+        //看见Gizmo
         [HarmonyPatch(typeof(Pawn), nameof(Pawn.GetGizmos))]
         class DevShowGizmoPatch
         {
             [HarmonyPostfix]
             public static void Postfix(Pawn __instance, ref IEnumerable<Gizmo> __result)
             {
-                if (!DebugSettings.godMode) return;
+                /*if (!DebugSettings.godMode) return;*/
                 if (__instance.IsColonistPlayerControlled || __instance.IsColonyMech || __instance.IsPrisonerOfColony)
                     return;
                 if (!__instance.IsHavePowerRoot()) return;
@@ -189,23 +190,44 @@ namespace Electromagnetic.HarmonyPatchs
                 if (Find.TickManager.TicksGame % 45 != 0) return;
                 Pawn pawn = Traverse.Create(__instance).Field("pawn").GetValue<Pawn>();
                 if (pawn == null || !pawn.Spawned || pawn.Dead || pawn.Downed || pawn.abilities == null) return;
-                if (pawn.Faction != null)
-                {
-                    if (pawn.Faction.IsPlayer) return;
-                }
+                if (pawn.Faction != null && pawn.Faction.IsPlayer) return;
                 if (!pawn.IsHavePowerRoot()) return;
+
                 Job cur = pawn.CurJob;
                 if (cur == null) return;
                 if (cur.def != JobDefOf.AttackMelee && cur.def != JobDefOf.AttackStatic) return;
+
                 Pawn target = cur.targetA.Thing as Pawn;
-                if (target.Destroyed || target.Dead || !target.HostileTo(pawn)) return;
+                if (target == null || target.Destroyed || target.Dead || !target.HostileTo(pawn)) return;
+
+                if (WargodDeathUtility.HasDyingHediff(pawn)) return;
+
+                if (!pawn.HasRWrdCellRecombinationHediff() && pawn.NeedsRWrdSelfHeal())
+                {
+                    Ability heal = pawn.GetRWrdSelfHealAbility();
+                    if (heal != null)
+                    {
+                        Job healJob = heal.GetJob(new LocalTargetInfo(pawn), new LocalTargetInfo(pawn));
+                        if (healJob != null)
+                        {
+                            pawn.jobs.EndCurrentJob(JobCondition.Succeeded, startNewJob: false);
+                            pawn.jobs.TryTakeOrderedJob(healJob, JobTag.Misc);
+                            return;
+                        }
+                    }
+                }
+
                 Ability pick = null;
                 foreach (Ability a in pawn.abilities.AICastableAbilities(target, offensive: true))
                 {
-                    if (a.verb.CanHitTarget(target) && a.CanApplyOn((LocalTargetInfo)target)) { pick = a; break; }
+                    if (a.verb.CanHitTarget(target) && a.CanApplyOn((LocalTargetInfo)target))
+                    {
+                        pick = a;
+                        break;
+                    }
                 }
                 if (pick == null) return;
-                Log.Message($"Choose to use ability: {pick.def.label}");
+
                 pawn.jobs.EndCurrentJob(JobCondition.Succeeded, startNewJob: false);
                 pawn.jobs.TryTakeOrderedJob(pick.GetJob(target, target), JobTag.Misc);
             }
@@ -217,15 +239,18 @@ namespace Electromagnetic.HarmonyPatchs
             [HarmonyPrefix]
             public static bool Prefix(Pawn pawn, ref Job __result)
             {
-                if (pawn.abilities?.GetAbility(RWrd_DefOf.RWrd_Ability_CellRecombination) is Ability heal && heal.CanCast)
-                {
-                    if (pawn.health.HasHediffsNeedingTend(true))
-                    {
-                        __result = heal.GetJob(pawn, pawn);
-                        return false;
-                    }
-                }
-                return true;
+                if (WargodDeathUtility.HasDyingHediff(pawn)) return true;
+                if (pawn.HasRWrdCellRecombinationHediff()) return true;
+                if (!pawn.NeedsRWrdSelfHeal()) return true;
+
+                Ability heal = pawn.GetRWrdSelfHealAbility();
+                if (heal == null) return true;
+
+                Job job = heal.GetJob(new LocalTargetInfo(pawn), new LocalTargetInfo(pawn));
+                if (job == null) return true;
+
+                __result = job;
+                return false;
             }
         }
         // 友军AI使用细胞重组自愈
@@ -236,19 +261,16 @@ namespace Electromagnetic.HarmonyPatchs
             [HarmonyPostfix]
             public static void Postfix(Pawn pawn, ref Job __result)
             {
+                if (WargodDeathUtility.HasDyingHediff(pawn)) return;
+
                 if (__result == null || __result.def != JobDefOf.TendPatient)
                 {
-                    return;
+                    if (!WargodDeathUtility.HasDefianceHediff(pawn)) return;
                 }
-                if (pawn.Faction == RimWorld.Faction.OfPlayer || pawn.IsColonistPlayerControlled)
-                {
-                    return;
-                }
+                if (pawn.Faction == Faction.OfPlayer || pawn.IsColonistPlayerControlled) return;
+
                 Job job = pawn.TryMakeRWrdSelfHealJob();
-                if (job != null)
-                {
-                    __result = job;
-                }
+                if (job != null) __result = job;
             }
         }
         /*[HarmonyPatch(typeof(JobGiver_AIFightEnemy), nameof(JobGiver_AIFightEnemy.GetAbilityJob))]
@@ -304,7 +326,6 @@ namespace Electromagnetic.HarmonyPatchs
                         {
                             int acr = root.energy.AvailableCompleteRealm();
                             int pff = root.energy.PowerFlowFactor(true);
-                            int level = root.energy.level;
                             float cr = root.energy.completerealm;
                             /*Log.Message($"[RWrdDamage] enter {casterPawn.LabelShortCap} verb={__instance.GetType().Name} casterIsPawn={__instance.CasterIsPawn}");
                             Log.Message($"[RWrdDamage] acr={acr} pff={pff} level={level} powerflow={root.energy.powerflow} heart={casterPawn.GetHeartHealthPercent():P0} cr={root.energy.completerealm}");*/
@@ -341,29 +362,13 @@ namespace Electromagnetic.HarmonyPatchs
                                     int hpDown = Mathf.CeilToInt(root.energy.Multiplier);
                                     __instance.EquipmentSource?.TakeDamage(new DamageInfo(DamageDefOf.Crush, hpDown, armorPenetration, -1, casterPawn));
                                 }
-                                Log.Message($"EM melee damage: {num}");
+                                /*Log.Message($"EM melee damage: {num}");*/
                                 num *= root.energy.outputPower;
                                 bool ReachLimit = root.energy.level == root.energy.LevelMax && root.energy.exp == root.energy.MaxExp;
-                                if (target.Thing.GetType() == typeof(Pawn) && !ReachLimit)
+                                if (target.Thing is Pawn && !ReachLimit)
                                 {
-                                    Pawn pawn = target.Pawn;
-                                    float num2 = num / 5;
-                                    if (RWrdSettings.EnableExpCorrectionFactor)
-                                    {
-                                        num2 *= root.energy.ExpCorrectionFactor;
-                                    }
-                                    int exp1 = (int)Math.Floor(num2);
-                                    int exp2 = exp1 * 10;
-                                    if (level == 0)
-                                    {
-                                        //电推经验获取
-                                        root.energy.SetExp(exp2);
-                                    }
-                                    else
-                                    {
-                                        //磁场转动经验获取
-                                        root.energy.SetExp(exp1);
-                                    }
+                                    root.pendingMeleeExp = true;
+                                    root.pendingMeleeExpTick = Find.TickManager.TicksGame;
                                 }
 
                                 Need need = casterPawn.needs.TryGetNeed<Need_Training>();
@@ -386,7 +391,7 @@ namespace Electromagnetic.HarmonyPatchs
                                 damageInfo.SetWeaponQuality(weaponQuality);
                                 damageInfos.Add(damageInfo);
 
-                                float radius = 0.7f + (float)Math.Ceiling(level / 20f) * 0.5f;
+                                float radius = 0.7f + (float)Math.Ceiling(root.energy.AvailableLevel / 20f) * 0.5f;
                                 if (root.energy.IsUltimate)
                                 {
                                     radius += 1.8f;
@@ -461,19 +466,64 @@ namespace Electromagnetic.HarmonyPatchs
                 return true;
             }
         }
+        //近战经验补丁
+        [HarmonyPatch(typeof(Thing), nameof(Thing.TakeDamage))]
+        static class Thing_TakeDamage_MeleeExpPatch
+        {
+            [HarmonyPostfix]
+            public static void Postfix(Thing __instance, DamageInfo dinfo, DamageResult __result)
+            {
+                Pawn caster = dinfo.Instigator as Pawn;
+                if (caster == null || !(__instance is Pawn) || __result == null) return;
+
+                Hediff_RWrd_PowerRoot root = caster.GetPowerRoot();
+                if (root == null || root.energy == null) return;
+                if (!root.pendingMeleeExp || root.pendingMeleeExpTick != Find.TickManager.TicksGame) return;
+
+                root.pendingMeleeExp = false;
+                root.pendingMeleeExpTick = -1;
+
+                if (root.energy.level == root.energy.LevelMax && root.energy.exp == root.energy.MaxExp) return;
+
+                float actual = __result.totalDamageDealt;
+                if (actual <= 0f) return;
+
+                float expValue = actual / 5f * Rand.Range(1f, 2f);
+                if (RWrdSettings.EnableExpCorrectionFactor)
+                {
+                    expValue *= root.energy.ExpCorrectionFactor;
+                }
+
+                int exp1 = (int)Math.Floor(expValue);
+                int exp2 = exp1 * 10;
+                if (root.energy.level == 0)
+                {
+                    root.energy.SetExp(exp2);
+                }
+                else
+                {
+                    root.energy.SetExp(exp1);
+                }
+            }
+        }
+        public static List<string> shellParts = new List<string>()
+        {
+            "Skull",
+            "Ribcage"
+        };
         //部位血量加成
         [HarmonyPatch(typeof(BodyPartDef))]
         [HarmonyPatch(nameof(BodyPartDef.GetMaxHealth))]
         class Patch3
         {
             [HarmonyPostfix]
-            public static void BodyPartFix(Pawn pawn, ref float __result)
+            public static void BodyPartFix(BodyPartDef __instance, Pawn pawn, ref float __result)
             {
                 if (pawn.IsHavePowerRoot())
                 {
                     Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
                     int pff = root.energy.PowerFlowFactor();
-                    int level = root.energy.level + root.energy.FinalLevelOffset + 1;
+                    int level = root.energy.AvailableLevel + root.energy.FinalLevelOffset + 1;
                     int multiplier = pff + level;
                     if (root.energy.IsUltimate)
                     {
@@ -481,8 +531,57 @@ namespace Electromagnetic.HarmonyPatchs
                         __result += Mathf.Floor(root.energy.PowerEnergy);
                     }
                     __result *= multiplier;
+                    if (root.energy.AvailableLevel >= 50)
+                    {
+                        if (shellParts.Contains(__instance.defName)) __result *= 10;
+                        if (__instance.defName == "Heart") __result *= 5;
+                    }
                     /*__result = Tools.IntRestrict(__result);*/
                 }
+            }
+        }
+        [HarmonyPatch(typeof(Thing), nameof(Thing.TakeDamage))]
+        [HarmonyPriority(900)]
+        public static class Thing_TakeDamage_WargodHitPart
+        {
+            [HarmonyPrefix]
+            public static void Prefix(Thing __instance, ref DamageInfo dinfo)
+            {
+                Pawn victim = __instance as Pawn;
+                if (victim == null || victim.Dead || dinfo.HitPart != null) return;
+
+                Pawn attacker = dinfo.Instigator as Pawn;
+                if (attacker == null) return;
+
+                BodyPartRecord part = Tools.SelectHitPart(attacker, victim);
+                if (part != null) dinfo.SetHitPart(part);
+            }
+        }
+        [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.PostApplyDamage))]
+        public static class Pawn_HealthTracker_PostApplyDamage_WargodImpact
+        {
+            [HarmonyPostfix]
+            public static void Postfix(Pawn_HealthTracker __instance, DamageInfo dinfo, float totalDamageDealt)
+            {
+                Pawn victim = Traverse.Create(__instance).Field("pawn").GetValue<Pawn>();
+                Pawn attacker = dinfo.Instigator as Pawn;
+                if (victim == null || victim.Dead || attacker == null) return;
+                if (!attacker.IsHavePowerRoot() || !victim.IsHavePowerRoot()) return;
+                Hediff_RWrd_PowerRoot aRoot = attacker.GetPowerRoot();
+                if (attacker.MentalStateDef == MentalStateDefOf.SocialFighting
+                    && aRoot != null && aRoot.noFightDeath)
+                {
+                    return;
+                }
+                if (victim.GetPowerRoot().energy.AvailableLevel < 50) return;
+
+                BodyPartRecord shell = dinfo.HitPart;
+                BodyPartRecord vital = Tools.GetImpactVital(victim, shell, out float ratio);
+                if (vital == null || Tools.IsPartDestroyed(victim, vital)) return;
+
+                float impact = totalDamageDealt * ratio;
+                if (impact <= 0f) return;
+                Tools.ApplyTrueDamage(victim, vital, impact, dinfo.Def, attacker);
             }
         }
         //部位血量超过 int 上限时绕开 RoundToInt
@@ -579,6 +678,128 @@ namespace Electromagnetic.HarmonyPatchs
                 }
             }
         }
+        //强者不死
+        [HarmonyPatch(typeof(Pawn), nameof(Pawn.Kill))]
+        [HarmonyPriority(900)]
+        public static class Pawn_Kill_WargodDeath
+        {
+            [HarmonyPrefix]
+            public static bool Prefix(Pawn __instance, DamageInfo? dinfo)
+            {
+                return !WargodDeathUtility.TryBlockKill(__instance, dinfo);
+            }
+            [HarmonyPostfix]
+            public static void Postfix(Pawn __instance)
+            {
+                if (__instance != null && __instance.Dead)
+                {
+                    WargodDeathUtility.RemoveDyingHediff(__instance);
+                }
+            }
+        }
+        //强者不毁
+        [HarmonyPatch(typeof(Pawn), nameof(Pawn.Destroy))]
+        [HarmonyPriority(900)]
+        public static class Pawn_Destroy_WargodDeath
+        {
+            [HarmonyPrefix]
+            public static bool Prefix(Pawn __instance)
+            {
+                return !WargodDeathUtility.TryBlockDestroy(__instance);
+            }
+            [HarmonyPostfix]
+            public static void Postfix(Pawn __instance)
+            {
+                WargodDeathUtility.RemoveDyingHediff(__instance);
+            }
+        }
+        //强者不卡于复活
+        [HarmonyPatch(typeof(ResurrectionUtility), nameof(ResurrectionUtility.TryResurrect))]
+        public static class ResurrectionUtility_TryResurrect_WargodDying
+        {
+            [HarmonyPostfix]
+            public static void Postfix(Pawn pawn, bool __result)
+            {
+                if (__result) WargodDeathUtility.RemoveDyingHediff(pawn);
+            }
+        }
+        private static bool HasDeathProtection(Pawn pawn)
+        {
+            return WargodDeathUtility.HasDefianceHediff(pawn)
+                || WargodDeathUtility.HasDyingHediff(pawn);
+        }
+        //强者清醒离世
+        [HarmonyPatch(typeof(PawnCapacityUtility), nameof(PawnCapacityUtility.CalculateTagEfficiency))]
+        public static class PawnCapacityUtility_CalculateTagEfficiency
+        {
+            [HarmonyPostfix]
+            public static void Postfix(HediffSet diffSet, BodyPartTagDef tag, ref float __result)
+            {
+                Pawn pawn = diffSet?.pawn;
+                if (pawn == null || !HasDeathProtection(pawn)) return;
+                if (tag == BodyPartTagDefOf.ConsciousnessSource
+                    || tag == BodyPartTagDefOf.BloodPumpingSource)
+                {
+                    __result = Mathf.Max(__result, 0.01f);
+                }
+            }
+        }
+
+        /*[HarmonyPatch(typeof(PawnCapacityWorker_Consciousness), nameof(PawnCapacityWorker_Consciousness.CalculateCapacityLevel))]
+        public static class PawnCapacityWorker_Consciousness_CalculateCapacityLevel
+        {
+            [HarmonyPostfix]
+            public static void Postfix(HediffSet diffSet, ref float __result)
+            {
+                Pawn pawn = diffSet?.pawn;
+                if (pawn != null && HasDeathProtection(pawn))
+                {
+                    __result = Mathf.Max(__result, 1f);
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(PawnCapacityWorker_BloodPumping), nameof(PawnCapacityWorker_BloodPumping.CalculateCapacityLevel))]
+        public static class PawnCapacityWorker_BloodPumping_CalculateCapacityLevel
+        {
+            [HarmonyPostfix]
+            public static void Postfix(HediffSet diffSet, ref float __result)
+            {
+                Pawn pawn = diffSet?.pawn;
+                if (pawn != null && HasDeathProtection(pawn))
+                {
+                    __result = Mathf.Max(__result, 1f);
+                }
+            }
+        }*/
+        //强者碎片
+        [HarmonyPatch(typeof(Pawn), "Kill")]
+        public class PowerfulPersonFragments
+        {
+            [HarmonyPrefix]
+            public static void Prefix(DamageInfo? dinfo, Pawn __instance, ref (Map map, IntVec3 pos) __state)
+            {
+                __state = (__instance.Map, __instance.Position);
+            }
+
+            [HarmonyPostfix]
+            public static void Postfix(DamageInfo? dinfo, Pawn __instance, (Map map, IntVec3 pos) __state)
+            {
+                if (!RWrdSettings.PowerfulPersonFragments) return;
+                if (__state.map == null || __instance == null || !__instance.IsHavePowerRoot()) return;
+                Hediff_RWrd_PowerRoot root = __instance.GetPowerRoot();
+                if (root == null || root.energy == null || root.energy.level < 15) return;
+
+                Tools.SpawnFragment(__state.map, __state.pos.ToVector3Shifted());
+                Tools.SpawnFragment(__state.map, __state.pos.ToVector3Shifted());
+                Tools.SpawnFragment(__state.map, __state.pos.ToVector3Shifted());
+
+                if (__instance.Corpse != null)
+                {
+                    __instance.Corpse.Destroy();
+                }
+            }
+        }
         //强者不死于厚岩顶
         [HarmonyPatch(typeof(RoofCollapserImmediate))]
         [HarmonyPatch("DropRoofInCellPhaseOne")]
@@ -656,6 +877,11 @@ namespace Electromagnetic.HarmonyPatchs
                     if (pawn.Faction.IsPlayer) return;
                 }
                 var root = pawn.GetPowerRoot();
+                if (pawn.HasRWrdTreatableCondition())
+                {
+                    float reserve = pawn.GetRWrdSelfHealEnergyCost() + 200;
+                    if (reserve > 0f && root.energy.energy <= reserve) return;
+                }
                 RWrd_PsyCastToggle ab = pawn.abilities?.GetAbility(RWrd_DefOf.RWrd_Ability_ProtectiveForce) as RWrd_PsyCastToggle;
                 if (dinfo.Instigator == pawn) return;
                 bool rangedWeapon = dinfo.Weapon == null || dinfo.Weapon.IsRangedWeapon;
@@ -812,6 +1038,63 @@ namespace Electromagnetic.HarmonyPatchs
                 }
             }
         }
+        //终极强者不卡于伤口堆叠
+        [HarmonyPatch(typeof(HediffMaker), nameof(HediffMaker.MakeHediff))]
+        public static class MergedInjuryCreatePatch
+        {
+            public static bool Prefix(Pawn pawn, HediffDef def, BodyPartRecord partRecord, ref Hediff __result)
+            {
+                if (pawn == null || def == null || def.hediffClass != typeof(Hediff_Injury)) return true;
+                Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
+                if (root == null || root.energy == null || !root.energy.IsUltimate) return true;
+
+                Hediff_MergedInjury injury = new Hediff_MergedInjury();
+                injury.def = def;
+                injury.pawn = pawn;
+                injury.Part = partRecord;
+                injury.loadID = Find.UniqueIDsManager.GetNextHediffID();
+                injury.PostMake();
+                __result = injury;
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(DamageWorker_AddInjury), "FinalizeAndAddInjury",
+            new[] { typeof(Pawn), typeof(Hediff_Injury), typeof(DamageInfo), typeof(DamageResult) })]
+        public static class MergedInjuryPatch
+        {
+            public static bool Prefix(Pawn pawn, Hediff_Injury injury, DamageInfo dinfo, DamageResult result)
+            {
+                Hediff_MergedInjury incoming = injury as Hediff_MergedInjury;
+                if (incoming == null || dinfo.InstantPermanentInjury) return true;
+                if (incoming.TryGetComp<HediffComp_GetsPermanent>()?.IsPermanent == true) return true;
+
+                Hediff_MergedInjury existing = pawn.health.hediffSet.hediffs
+                    .OfType<Hediff_MergedInjury>()
+                    .FirstOrDefault(h => h != incoming
+                        && h.Part == incoming.Part
+                        && h.def == incoming.def
+                        && h.sourceDef == incoming.sourceDef
+                        && h.sourceLabel == incoming.sourceLabel
+                        && h.sourceBodyPartGroup == incoming.sourceBodyPartGroup
+                        && h.sourceHediffDef == incoming.sourceHediffDef
+                        && h.sourceToolLabel == incoming.sourceToolLabel
+                        && !h.IsTended()
+                        && h.TryGetComp<HediffComp_GetsPermanent>()?.IsPermanent != true);
+                if (existing == null) return true;
+
+                float add = incoming.Severity;
+                if (add <= 0f) return true;
+                float partHealth = pawn.health.hediffSet.GetPartHealth(incoming.Part);
+                existing.Severity += add;
+                existing.mergedCount += incoming.mergedCount;
+                result.totalDamageDealt += Mathf.Min(add, partHealth);
+                result.wounded = true;
+                result.AddPart(pawn, incoming.Part);
+                result.AddHediff(existing);
+                return false;
+            }
+        }
         //磁场强者会飞
         [HarmonyPatch(typeof(Pawn_FlightTracker)), HarmonyPatch("Notify_JobStarted")]
         public static class ForcedFlightPatch
@@ -820,20 +1103,73 @@ namespace Electromagnetic.HarmonyPatchs
             public static bool Prefix(Job job, Pawn_FlightTracker __instance, Pawn ___pawn)
             {
                 if (job?.def == null) return false;
-                if (___pawn.IsHavePowerRoot())
+                if (!___pawn.IsHavePowerRoot()) return true;
+
+                if (___pawn.abilities?.GetAbility(RWrd_DefOf.RWrd_Ability_Flight) is RWrd_PsyCastBase ab)
                 {
-                    if (___pawn.abilities?.GetAbility(RWrd_DefOf.RWrd_Ability_Flight) is RWrd_PsyCastToggle ab)
+                    CompAbilityMode_Flight flight = ab.CompOfType<CompAbilityMode_Flight>();
+                    if (flight == null) return true;
+
+                    if (flight.ModeId == CompAbilityMode_Flight.ModeNever)
                     {
-                        bool flightNow = ab.isActive && __instance.CanEverFly;
-                        if (flightNow)
-                        {
-                            __instance.StartFlying();
-                            job.flying = true;
-                            return false;
-                        }
+                        job.flying = false;
+                        if (flight.OwnsFlight && __instance.Flying) flight.StartLandingSmooth();
+                        return false;
                     }
+                    if (flight.ShouldFlyNow && __instance.CanFlyNow)
+                    {
+                        flight.TryStartFlight();
+                        job.flying = true;
+                        return false;
+                    }
+
+                    job.flying = ___pawn.Flying;
+                    return false;
                 }
                 return true;
+            }
+        }
+        private static readonly FieldInfo FlightStateField =
+            AccessTools.Field(typeof(Pawn_FlightTracker), "flightState");
+        private static readonly FieldInfo FlightLerpTickField =
+            AccessTools.Field(typeof(Pawn_FlightTracker), "lerpTick");
+
+        [HarmonyPatch(typeof(Pawn_FlightTracker), "FlightTick")]
+        public static class FlightTransitionSpeedPatch
+        {
+            [HarmonyPrefix]
+            public static void Prefix(Pawn_FlightTracker __instance, Pawn ___pawn)
+            {
+                if (___pawn == null) return;
+                CompAbilityMode_Flight flight = ___pawn.abilities
+                    ?.GetAbility(RWrd_DefOf.RWrd_Ability_Flight)
+                    ?.CompOfType<CompAbilityMode_Flight>();
+                if (flight == null) return;
+                if (flight.ModeId != CompAbilityMode_Flight.ModeOnlyForMove) return;
+
+                object state = FlightStateField.GetValue(__instance);
+                if (state == null) return;
+                string stateName = state.ToString();
+                if (stateName != "TakingOff" && stateName != "Landing") return;
+
+                int lerpTick = (int)FlightLerpTickField.GetValue(__instance);
+                FlightLerpTickField.SetValue(__instance, lerpTick + 4);
+            }
+        }
+        [HarmonyPatch(typeof(JobGiver_Wander), "TryGiveJob")]
+        public static class FlightWanderWaitPatch
+        {
+            [HarmonyPrefix]
+            public static bool Prefix(Pawn pawn, ref Job __result)
+            {
+                if (pawn == null || !pawn.Flying) return true;
+                if (pawn.CurJob != null && pawn.CurJob.def == JobDefOf.GotoWander) return true;
+                if (pawn.abilities?.GetAbility(RWrd_DefOf.RWrd_Ability_Flight) == null) return true;
+
+                Job wait = JobMaker.MakeJob(JobDefOf.Wait_Wander);
+                wait.expiryInterval = 60;
+                __result = wait;
+                return false;
             }
         }
         //自动记录损毁衣物
@@ -848,6 +1184,32 @@ namespace Electromagnetic.HarmonyPatchs
                 Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
                 if (root == null) return;
                 root.GetComp<HediffComp_ApparelRestock>()?.TryRecord(apparel);
+            }
+        }
+        //磁场强者不会走光
+        [HarmonyPatch(typeof(Thing), nameof(Thing.TakeDamage))]
+        public static class WargodApparelProtectionPatch
+        {
+            [HarmonyPrefix]
+            public static void Prefix(Thing __instance, ref DamageInfo dinfo)
+            {
+                Apparel apparel = __instance as Apparel;
+                if (apparel == null || apparel.Destroyed) return;
+
+                Pawn wearer = apparel.Wearer;
+                if (wearer == null || wearer.Dead || !wearer.IsHavePowerRoot()) return;
+
+                Hediff_RWrd_PowerRoot root = wearer.GetPowerRoot();
+                if (root == null || root.energy == null || !root.protectApparel) return;
+
+                float damage = dinfo.Amount;
+                if (damage <= 0f) return;
+
+                int cost = Mathf.CeilToInt(damage / 100f);
+                if (cost <= 0 || root.energy.energy < cost) return;
+
+                root.energy.SetEnergy(-cost);
+                dinfo.SetAmount(0f);
             }
         }
         //磁场力量遗传（原版）

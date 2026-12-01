@@ -30,6 +30,16 @@ namespace Electromagnetic.Abilities
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
             base.Apply(target, dest);
+            if (target.Pawn != null && target.Pawn == this.parent.pawn)
+            {
+                Hediff_CellRecombination permanent = target.Pawn.health.hediffSet
+                    .GetFirstHediffOfDef(RWrd_DefOf.RWrd_CellRecombination) as Hediff_CellRecombination;
+                if (permanent != null && permanent.permanent)
+                {
+                    permanent.HealOnce();
+                    return;
+                }
+            }
             if (this.Props.ignoreSelf && target.Pawn == this.parent.pawn)
             {
                 return;
@@ -47,6 +57,15 @@ namespace Electromagnetic.Abilities
         {
             if (target != null)
             {
+                if (this.Props.hediffDef == RWrd_DefOf.RWrd_CellRecombination && target == this.parent.pawn)
+                {
+                    Hediff_CellRecombination cell = target.health.hediffSet
+                        .GetFirstHediffOfDef(RWrd_DefOf.RWrd_CellRecombination) as Hediff_CellRecombination;
+                    if (cell != null && cell.permanent)
+                    {
+                        return;
+                    }
+                }
                 if (this.TryResist(target))
                 {
                     MoteMaker.ThrowText(target.DrawPos, target.Map, "Resisted".Translate(), -1f);

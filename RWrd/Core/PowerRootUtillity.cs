@@ -8,6 +8,7 @@ using RimWorld;
 using Verse;
 using Verse.AI.Group;
 using Verse.AI;
+using UnityEngine;
 
 namespace Electromagnetic.Core
 {
@@ -186,7 +187,7 @@ namespace Electromagnetic.Core
                 return false;
             }
             Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
-            if (root != null && root.energy != null && root.energy.level >= 1) return true;
+            if (root != null && root.energy != null && root.energy.AvailableLevel >= 1) return true;
             return false;
         }
         /// <summary>
@@ -564,8 +565,33 @@ namespace Electromagnetic.Core
             }
             pawn.health.Notify_HediffChanged(root);
         }
+        public static bool NeedsRWrdSelfHeal(this Pawn pawn)
+        {
+            if (pawn == null || pawn.health == null) return false;
+            return pawn.health.HasHediffsNeedingTend(true)
+                || pawn.HasRWrdTreatableCondition()
+                || WargodDeathUtility.HasDefianceHediff(pawn);
+        }
+
+        public static bool HasRWrdCellRecombinationHediff(this Pawn pawn)
+        {
+            return pawn != null
+                && pawn.health != null
+                && pawn.health.hediffSet != null
+                && pawn.health.hediffSet.HasHediff(RWrd_DefOf.RWrd_CellRecombination);
+        }
+        public static float GetRWrdSelfHealEnergyCost(this Pawn pawn)
+        {
+            if (pawn == null || !pawn.IsHavePowerRoot()) return 0f;
+            Ability ability = pawn.abilities?.GetAbility(RWrd_DefOf.RWrd_Ability_CellRecombination);
+            if (ability == null) return 0f;
+            CompAbilityEffect_ReduceEnergy reduce = ability.CompOfType<CompAbilityEffect_ReduceEnergy>();
+            if (reduce == null) return 0f;
+            return Mathf.Max(0f, -reduce.EnergyReduce);
+        }
         public static Ability GetRWrdSelfHealAbility(this Pawn pawn)
         {
+            if (WargodDeathUtility.HasDyingHediff(pawn)) return null;
             if (pawn == null || !pawn.IsHavePowerRoot()) return null;
             Ability ability = pawn.abilities.GetAbility(RWrd_DefOf.RWrd_Ability_CellRecombination);
             if (ability == null) return null;
@@ -584,6 +610,7 @@ namespace Electromagnetic.Core
         }
         public static Ability GetRWrdTendAbility(this Pawn pawn, Pawn patient)
         {
+            if (WargodDeathUtility.HasDyingHediff(pawn)) return null;
             if (pawn == null || patient == null || pawn == patient) return null;
             if (!pawn.IsHavePowerRoot()) return null;
             Ability ability = pawn.abilities.GetAbility(RWrd_DefOf.RWrd_Ability_CellRecombination);
