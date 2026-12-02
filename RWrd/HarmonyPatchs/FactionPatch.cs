@@ -288,5 +288,21 @@ namespace Electromagnetic.HarmonyPatchs
                 }
             }
         }
+        [HarmonyPatch(typeof(IncidentWorker_RaidEnemy), "ResolveRaidPoints")]
+        public static class Patch_IncidentWorker_RaidEnemy_ResolveRaidPoints
+        {
+            [HarmonyPostfix]
+            public static void Postfix(IncidentParms parms)
+            {
+                if (parms == null || parms.faction == null) return;
+                if (parms.faction.def.defName != "RWrd_TribeRough") return;
+
+                float min = parms.faction.def.MinPointsToGeneratePawnGroup(PawnGroupKindDefOf.Combat);
+                if (min > 0f && parms.points < min)
+                {
+                    parms.points = min;
+                }
+            }
+        }
     }
 }

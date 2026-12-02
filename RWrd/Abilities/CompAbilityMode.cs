@@ -24,10 +24,5 @@ namespace Electromagnetic.Abilities
         {
             get { return this.Ability == null ? null : this.Ability.CompOfType<CompAbilityModeSelect>(); }
         }
-
-        public string CurrentModeId
-        {
-            get { return this.ModeSelect == null ? string.Empty : this.ModeSelect.CurrentId; }
-        }
     }
 }

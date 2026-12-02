@@ -568,11 +568,62 @@ namespace Electromagnetic.Core
         public static bool NeedsRWrdSelfHeal(this Pawn pawn)
         {
             if (pawn == null || pawn.health == null) return false;
-            return pawn.health.HasHediffsNeedingTend(true)
-                || pawn.HasRWrdTreatableCondition()
-                || WargodDeathUtility.HasDefianceHediff(pawn);
+            if (pawn.health.HasHediffsNeedingTend(true)) return true;
+            if (pawn.HasRWrdTreatableCondition()) return true;
+            if (WargodDeathUtility.HasDefianceHediff(pawn)) return true;
+            if (pawn.HasRWrdCellRecombinationHediff()) return false;
+            return pawn.HasRWrdHealableCondition();
         }
+        public static bool HasRWrdHealableCondition(this Pawn pawn)
+        {
+            if (pawn == null || pawn.health == null || pawn.health.hediffSet == null)
+            {
+                return false;
+            }
 
+            List<Hediff> hediffs = pawn.health.hediffSet.hediffs;
+            for (int i = 0; i < hediffs.Count; i++)
+            {
+                Hediff_Injury injury = hediffs[i] as Hediff_Injury;
+                if (injury != null && injury.Severity > 0f)
+                {
+                    return true;
+                }
+            }
+
+            Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
+            if (root == null || root.energy == null) return false;
+
+            int level = root.energy.AvailableLevel + root.energy.FinalLevelOffset;
+            if (level < 25) return false;
+
+            List<BodyPartRecord> nonMissingParts = pawn.health.hediffSet
+                .GetNotMissingParts(BodyPartHeight.Undefined, BodyPartDepth.Undefined, null, null)
+                .ToList<BodyPartRecord>();
+
+            foreach (BodyPartRecord part in pawn.def.race.body.AllParts)
+            {
+                if (!pawn.health.hediffSet.PartIsMissing(part)) continue;
+                if (!nonMissingParts.Contains(part.parent)) continue;
+                if (pawn.health.hediffSet.AncestorHasDirectlyAddedParts(part)) continue;
+
+                if (level < 50 && root.energy.completerealm < 0.5f)
+                {
+                    if (part.depth == BodyPartDepth.Inside) continue;
+                    if (part.IsInGroup(BodyPartGroupDefOf.Torso)) continue;
+                    if (part.IsInGroup(BodyPartGroupDefOf.UpperHead)) continue;
+                }
+
+                float discount = 0.01f * (110 - level);
+                int reduceEnergy = Mathf.CeilToInt(part.coverageAbsWithChildren * 2500f * discount);
+                if (reduceEnergy <= root.energy.energy)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
         public static bool HasRWrdCellRecombinationHediff(this Pawn pawn)
         {
             return pawn != null

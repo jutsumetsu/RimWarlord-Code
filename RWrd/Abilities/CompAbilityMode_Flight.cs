@@ -139,6 +139,17 @@ namespace Electromagnetic.Abilities
             this.Caster.flight.FlightTick();
         }
 
+        public void ShutdownFlight()
+        {
+            if (this.Caster == null || this.Caster.flight == null) return;
+
+            if (this.Caster.Flying)
+            {
+                this.StartLandingSmooth();
+            }
+            this.ownsFlight = false;
+            this.RemoveFlightHediffs();
+        }
         private void UpdateNPCMode()
         {
             if (this.Caster.Faction != null && this.Caster.Faction.IsPlayer) return;

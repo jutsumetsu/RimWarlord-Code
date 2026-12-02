@@ -25,7 +25,7 @@ namespace Electromagnetic.Core
             {
                 return false;
             }
-            if (!pawn.HasRWrdTreatableCondition())
+            if (!pawn.NeedsRWrdSelfHeal())
             {
                 return false;
             }

@@ -86,6 +86,7 @@
     <Compile Include="Abilities\CompAbilityMode.cs" />
     <Compile Include="Abilities\CompAbilityModeSelect.cs" />
     <Compile Include="Abilities\CompProperties_AbilityModeSelect.cs" />
+    <Compile Include="Abilities\DamageSourceContext.cs" />
     <Compile Include="Abilities\HediffComp_ApparelRestock.cs" />
     <Compile Include="Abilities\HediffComp_WargodDyingDisappears.cs" />
     <Compile Include="Abilities\HediffComp_WargodFragments.cs" />

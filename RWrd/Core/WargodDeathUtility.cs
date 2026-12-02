@@ -14,6 +14,7 @@ namespace Electromagnetic.Core
     public static class WargodDeathUtility
     {
         public const int ProtectLevel = 50;
+        public const int DyingLevel = 15;
         public const int DyingTicks = 1200;
         public const int DefianceInterval = 60;
 
@@ -28,6 +29,16 @@ namespace Electromagnetic.Core
             return root.energy.IsUltimate || root.energy.AvailableLevel >= ProtectLevel;
         }
 
+        public static bool CanEnterDying(Pawn pawn)
+        {
+            if (!RWrdSettings.EnableWargodDeathSystem) return false;
+            if (pawn == null || pawn.Dead || pawn.health == null || !pawn.IsHavePowerRoot()) return false;
+
+            Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
+            if (root == null || root.energy == null) return false;
+
+            return root.energy.IsUltimate || root.energy.AvailableLevel >= DyingLevel;
+        }
         public static bool IsFinalizing(Pawn pawn)
         {
             return pawn != null && finalizing.Contains(pawn);
@@ -62,24 +73,31 @@ namespace Electromagnetic.Core
 
         public static bool TryBlockKill(Pawn pawn, DamageInfo? dinfo)
         {
-            if (!IsProtected(pawn) || IsFinalizing(pawn)) return false;
+            if (!CanEnterDying(pawn) || IsFinalizing(pawn)) return false;
             if (HasDyingHediff(pawn)) return true;
 
-            if (ShouldStartDying(pawn))
+            if (ShouldDefiance(pawn))
             {
-                StartDying(pawn);
+                EnsureDefiance(pawn);
                 return true;
             }
-            if (ShouldDefiance(pawn)) EnsureDefiance(pawn);
+
+            StartDying(pawn);
             return true;
         }
 
         public static bool TryBlockDestroy(Pawn pawn)
         {
-            if (!IsProtected(pawn) || IsFinalizing(pawn)) return false;
+            if (!CanEnterDying(pawn) || IsFinalizing(pawn)) return false;
             if (HasDyingHediff(pawn)) return true;
-            if (ShouldStartDying(pawn)) StartDying(pawn);
-            else if (ShouldDefiance(pawn)) EnsureDefiance(pawn);
+
+            if (ShouldDefiance(pawn))
+            {
+                EnsureDefiance(pawn);
+                return true;
+            }
+
+            StartDying(pawn);
             return true;
         }
 
@@ -146,6 +164,12 @@ namespace Electromagnetic.Core
             pawn.health.AddHediff(HediffMaker.MakeHediff(RWrd_DefOf.RWrd_WargodDefiance, pawn));
         }
 
+        public static void ForceDying(Pawn pawn)
+        {
+            if (pawn == null || pawn.Dead || pawn.health == null) return;
+            if (HasDyingHediff(pawn)) return;
+            StartDying(pawn);
+        }
         public static void StartDying(Pawn pawn)
         {
             if (pawn == null || pawn.Dead || pawn.health == null) return;

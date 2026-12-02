@@ -36,7 +36,11 @@ namespace Electromagnetic.Abilities
         {
             return this.absorb == null || this.absorb.Contains(def) || IsProjectileDamage(def);
         }
-
+        public bool Absorbs(DamageInfo dinfo)
+        {
+            if (DamageSourceContext.IsRangedDamage(dinfo)) return true;
+            return this.absorb == null || this.absorb.Contains(dinfo.Def);
+        }
         public static bool IsProjectileDamage(DamageDef def)
         {
             return def != null && projectileDamageDefs.Contains(def);

@@ -300,7 +300,7 @@ namespace Electromagnetic.Core
         {
             get
             {
-                return (int)Math.Floor(this.MaxEnergy * 0.06f);
+                return (int)Math.Floor(this.MaxAvailableEnergy * 0.06f);
             }
         }
         /// <summary>
@@ -310,7 +310,7 @@ namespace Electromagnetic.Core
         {
             get
             {
-                return (int)Math.Floor(this.MaxEnergy * 0.02f);
+                return (int)Math.Floor(this.MaxAvailableEnergy * 0.02f);
             }
         }
 
@@ -350,8 +350,9 @@ namespace Electromagnetic.Core
         /// </summary>
         public void EnergyRecharge()
         {
-            bool flag = this.MaxEnergy > 5000;
+            bool flag = this.MaxAvailableEnergy > 5000;
             if (this.pawn == null) return;
+            if (WargodDeathUtility.HasDefianceHediff(this.pawn)) return;
             Hediff_RWrd_PowerRoot root = this.pawn.GetPowerRoot();
             if (root == null) return;
             bool attacking = root.meleeAttackCounter >= 3 || root.nonMeleeCounter <= 10 || root.hasBeatenBefore;
@@ -406,7 +407,8 @@ namespace Electromagnetic.Core
                     }
                 }
 
-                if (!attacking)
+                float reserve = pawn.GetRWrdSelfHealEnergyCost() + 200;
+                if (!attacking || energy <= reserve)
                 {
                     RWrd_PsyCastToggle ab = pawn.abilities?.GetAbility(RWrd_DefOf.RWrd_Ability_ProtectiveForce) as RWrd_PsyCastToggle;
                     if (ab != null)

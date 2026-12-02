@@ -73,17 +73,15 @@ namespace Electromagnetic.Abilities
                 if (listener != null) listener.OnAbilityModeChanged(oldIndex, newIndex);
             }
         }
-
+        public override void Initialize(AbilityCompProperties props)
+        {
+            base.Initialize(props);
+            this.modeIndex = this.IndexOf(this.Props.defaultMode);
+        }
         public override void PostExposeData()
         {
             base.PostExposeData();
-            int index = this.modeIndex;
-            Scribe_Values.Look(ref index, "rwrd_modeIndex", -1, false);
-            if (Scribe.mode == LoadSaveMode.PostLoadInit)
-            {
-                this.modeIndex = index >= 0 ? index : this.IndexOf(this.Props.defaultMode);
-                if (this.Modes.Count > 0) this.modeIndex = Mathf.Clamp(this.modeIndex, 0, this.Modes.Count - 1);
-            }
+            Scribe_Values.Look(ref this.modeIndex, "rwrd_modeIndex", this.IndexOf(this.Props.defaultMode), false);
         }
     }
 }

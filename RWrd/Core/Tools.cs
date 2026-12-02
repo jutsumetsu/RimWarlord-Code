@@ -457,31 +457,19 @@ namespace Electromagnetic.Core
             Hediff_RWrd_PowerRoot Croot = caster.GetPowerRoot();
             bool VPowerful = victim.IsHavePowerRoot();
             bool CUltimate = Croot.energy.IsUltimate;
+
             if (VPowerful)
             {
                 Hediff_RWrd_PowerRoot Vroot = victim.GetPowerRoot();
-                bool VUltimate = Vroot.energy.IsUltimate;
-                if (VUltimate)
+                bool VUltimate = Vroot != null && Vroot.energy != null && Vroot.energy.IsUltimate;
+
+                if (dinfo != null)
                 {
-                    if (dinfo != null)
-                    {
-                        MHPTakeDamage((DamageInfo)dinfo, caster, victim);
-                    }
-                    if (!victim.Dead && CUltimate)
-                    {
-                        victim.Kill(dinfo);
-                    }
+                    MHPTakeDamage((DamageInfo)dinfo, caster, victim);
                 }
-                else
+                if (!victim.Dead && (!VUltimate || CUltimate))
                 {
-                    if (dinfo != null)
-                    {
-                        MHPTakeDamage((DamageInfo)dinfo, caster, victim);
-                    }
-                    if (!victim.Dead)
-                    {
-                        victim.Kill(dinfo);
-                    }
+                    WargodDeathUtility.ForceDying(victim);
                 }
             }
             else
@@ -495,6 +483,7 @@ namespace Electromagnetic.Core
                     victim.Kill(dinfo);
                 }
             }
+
             if (CUltimate)
             {
                 int reduceEnergy = Croot.energy.MaxEnergy >= 5000 ? Mathf.CeilToInt(Croot.energy.MaxEnergy * 0.25f) : 1000;
@@ -513,12 +502,12 @@ namespace Electromagnetic.Core
                 {
                     if (fateDice <= tolerence)
                     {
-                        Tools.DamageUntilSI(caster);
+                        Tools.ExplodeBack(caster);
                         Croot.SDTolerance += 1;
                     }
                     else
                     {
-                        Tools.DamageUntilSI(caster);
+                        Tools.ExplodeBack(caster);
                         caster.Kill(dinfo);
                     }
                 }
@@ -548,6 +537,32 @@ namespace Electromagnetic.Core
             else
             {
                 victim.TakeDamage(value);
+            }
+        }
+        /// <summary>
+        /// 爆背
+        /// </summary>
+        /// <param name="pawn"></param>
+        public static void ExplodeBack(Pawn pawn)
+        {
+            if (pawn == null || pawn.Dead || pawn.health == null || pawn.health.hediffSet == null) return;
+
+            BodyPartRecord[] backParts = pawn.RaceProps.body.AllParts
+                .Where(part => part.def.defName == "Spine"
+                    || part.def.defName == "Ribcage"
+                    || part.def.defName == "Pelvis")
+                .ToArray();
+
+            for (int i = 0; i < backParts.Length; i++)
+            {
+                BodyPartRecord part = backParts[i];
+                if (pawn.health.hediffSet.PartIsMissing(part)) continue;
+
+                float health = pawn.health.hediffSet.GetPartHealth(part);
+                if (health > 0f)
+                {
+                    Tools.ApplyTrueDamage(pawn, part, health * 0.5f, DamageDefOf.Bomb, pawn);
+                }
             }
         }
         /// <summary>
@@ -632,6 +647,7 @@ namespace Electromagnetic.Core
                     return randNormal;
             }
         }
+        [Obsolete("一百万匹自伤已改用 ExplodeBack 真伤，不再使用随机伤势。")]
         public static void DamageUntilSI(Pawn p, bool allowBleedingWounds = true, ThingDef sourceDef = null, BodyPartGroupDef bodyGroupDef = null)
         {
             if (p.Downed)

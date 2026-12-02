@@ -122,14 +122,13 @@ namespace Electromagnetic.Abilities
                                 flag3 = !this.IsRangedDamage(dinfo);
                                 break;
                             case AttackType.Ranged:
-                                bool rangedWeapon = dinfo.Weapon != null && dinfo.Weapon.IsRangedWeapon;
-                                flag3 = this.IsRangedDamage(dinfo) || dinfo.Def.isExplosive || rangedWeapon;
+                                flag3 = this.IsRangedDamage(dinfo);
                                 break;
                             case AttackType.Both:
                                 flag3 = true;
                                 break;
                         }
-                        bool flag4 = flag3 && this.Props.Absorbs(dinfo.Def) && this.AbsorbDamage(ref dinfo);
+                        bool flag4 = flag3 && this.Props.Absorbs(dinfo) && this.AbsorbDamage(ref dinfo);
                         if (flag4)
                         {
                             absorbed = true;
@@ -158,7 +157,7 @@ namespace Electromagnetic.Abilities
                                 flag6 = !this.IsRangedDamage(dinfo);
                                 break;
                             case AttackType.Ranged:
-                                flag6 = (this.IsRangedDamage(dinfo) || dinfo.Def.isExplosive);
+                                flag6 = this.IsRangedDamage(dinfo);
                                 break;
                             case AttackType.Both:
                                 flag6 = true;
@@ -176,7 +175,7 @@ namespace Electromagnetic.Abilities
 
         private bool IsRangedDamage(DamageInfo dinfo)
         {
-            return dinfo.Def.isRanged || HediffCompProperties_Shield_RWrd.IsProjectileDamage(dinfo.Def);
+            return DamageSourceContext.IsRangedDamage(dinfo);
         }
 
         protected virtual void ApplyDamage(DamageInfo dinfo)

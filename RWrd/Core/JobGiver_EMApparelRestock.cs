@@ -23,7 +23,6 @@ namespace Electromagnetic.Core
             if (root.energy.AvailableLevel < 75) return null;
             Ability atomSplit = pawn.abilities.GetAbility(RWrd_DefOf.RWrd_Ability_AtomSplit);
             if (atomSplit == null) return null;
-
             HediffComp_ApparelRestock comp = root.GetComp<HediffComp_ApparelRestock>();
             if (comp == null || comp.pending.Count == 0) return null;
             if (!comp.HasAffordable(pawn, atomSplit as RWrd_AbilityBase)) return null;

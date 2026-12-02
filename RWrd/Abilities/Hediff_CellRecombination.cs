@@ -68,7 +68,7 @@ namespace Electromagnetic.Abilities
                 }
                 healed = true;
             }
-            else if (level >= 25)
+            if (level >= 25)
             {
                 List<BodyPartRecord> nonMissingParts = this.pawn.health.hediffSet.GetNotMissingParts(BodyPartHeight.Undefined, BodyPartDepth.Undefined, null, null).ToList<BodyPartRecord>();
                 List<BodyPartRecord> list2;
@@ -98,8 +98,17 @@ namespace Electromagnetic.Abilities
                         {
                             Hediff hediff = HediffMaker.MakeHediff(RWrd_DefOf.RWrd_Regenerating, this.pawn, part);
                             BodyPartDef bodyPart = part.def;
-                            hediff.Severity = bodyPart.GetMaxHealth(this.pawn) - 1f;
-                            if (bodyPart.defName == "Heart") hediff.Severity -= bodyPart.GetMaxHealth(this.pawn) * 0.5f;
+                            float maxHealth = bodyPart.GetMaxHealth(this.pawn);
+                            float severity = maxHealth - 1f;
+                            if (severity >= maxHealth)
+                            {
+                                severity = DecrementFloat(maxHealth);
+                            }
+                            if (bodyPart.defName == "Heart")
+                            {
+                                severity = maxHealth * 0.5f;
+                            }
+                            hediff.Severity = severity;
                             if (bodyPart.defName != "Brain") this.pawn.health.AddHediff(hediff, null, null, null);
                         }
                         healed = true;
@@ -112,7 +121,12 @@ namespace Electromagnetic.Abilities
             }
             return healed;
         }
-
+        private static float DecrementFloat(float value)
+        {
+            int bits = BitConverter.ToInt32(BitConverter.GetBytes(value), 0);
+            if (bits > 0) bits--;
+            return BitConverter.ToSingle(BitConverter.GetBytes(bits), 0);
+        }
         private static void HealInjury(Hediff_Injury injury, float healPoint)
         {
             int count = injury is Hediff_MergedInjury merged ? Mathf.Max(1, merged.mergedCount) : 1;
