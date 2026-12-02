@@ -113,6 +113,7 @@
     <Compile Include="GameComponents\GameComponent_ElectromagneticEnvironment.cs" />
     <Compile Include="GameComponents\GameComponent_RWrdDirector.cs" />
     <Compile Include="GameComponents\GameComponent_RWrdVassal.cs" />
+    <Compile Include="HarmonyPatchs\AnomalyPatch.cs" />
     <Compile Include="HarmonyPatchs\AtomSplitConstructionPatches.cs" />
     <Compile Include="HarmonyPatchs\DevourPatch.cs" />
     <Compile Include="HarmonyPatchs\HighTitlePatches.cs" />
@@ -245,7 +246,6 @@
     <Compile Include="Core\WorkGiver_Training.cs" />
     <Compile Include="HarmonyPatchs\CharacterEditorPatches.cs" />
     <Compile Include="HarmonyPatchs\HarmonyInit.cs" />
-    <Compile Include="HarmonyPatchs\HealthPatch.cs" />
     <Compile Include="HarmonyPatchs\Pawn_Patch.cs" />
     <Compile Include="HarmonyPatchs\PostFix_EBFEndpoints_GetMaxHealthWithEBF.cs" />
     <Compile Include="HarmonyPatchs\RJWPatches.cs" />

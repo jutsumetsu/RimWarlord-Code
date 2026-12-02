@@ -51,6 +51,7 @@ namespace Electromagnetic.HarmonyPatchs
             public static bool Prefix(Pawn __instance, Thing target, ref Verb __result)
             {
                 if (target == null) return true;
+                if (__instance.CurJobDef != JobDefOf.Hunt) return true;
 
                 Ability ability = GetHuntingLightning(__instance);
                 if (ability == null) return true;

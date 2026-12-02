@@ -13,6 +13,10 @@ namespace Electromagnetic.Core
             {
                 return false;
             }
+            if (!patient.RaceProps.Humanlike)
+            {
+                return false;
+            }
             if (def.emergency && !HealthAIUtility.ShouldBeTendedNowByPlayerUrgent(patient))
             {
                 return false;
