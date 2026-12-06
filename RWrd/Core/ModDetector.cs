@@ -79,6 +79,20 @@ namespace Electromagnetic.Core
                 return ModDetect(null, "jm.rimwarlord.baak");
             }
         }
+        public static bool RimpsycheIsLoaded
+        {
+            get
+            {
+                return ModDetect(null, "maux36.rimpsyche");
+            }
+        }
+        public static bool RimpsycheDispositionIsLoaded
+        {
+            get
+            {
+                return ModDetect(null, "maux36.rimpsyche.disposition");
+            }
+        }
 
         public static bool ModDetect(string packName = null, params string[] packIDs)
         {

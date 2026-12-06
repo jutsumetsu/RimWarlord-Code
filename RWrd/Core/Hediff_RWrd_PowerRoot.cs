@@ -679,6 +679,15 @@ namespace Electromagnetic.Core
             Scribe_Values.Look<bool>(ref this.SDWeak, "sdweak", false, false);
             Scribe_Values.Look<bool>(ref this.SDRecharge, "sdrecharge", false, false);
             Scribe_Values.Look<int>(ref this.SDTolerance, "sdtolerance", 0, false);
+            Scribe_Values.Look(ref this.heartAspectDefName, "heartAspectDefName", null, false);
+            Scribe_Values.Look(ref this.heartUnlocked, "heartUnlocked", false, false);
+            Scribe_Values.Look(ref this.heartDeviation, "heartDeviation", 0f, false);
+            Scribe_Values.Look(ref this.heartBelowThresholdTicks, "heartBelowThresholdTicks", 0, false);
+            Scribe_Values.Look(ref this.emotionPressure, "emotionPressure", 0f, false);
+            Scribe_Values.Look(ref this.lastEmotionBurstTick, "lastEmotionBurstTick", -1, false);
+            Scribe_Values.Look(ref this.lastHeartDailyTick, "lastHeartDailyTick", -1, false);
+            Scribe_Values.Look(ref this.lastLovedThoughtTick, "lastLovedThoughtTick", -999999, false);
+            Scribe_Collections.Look(ref this.emotionCooldown, "emotionCooldown", LookMode.Value, LookMode.Value);
             Scribe_Values.Look<int>(ref this.abilitysetIndex, "abilitysetIndex", 0, false);
             Scribe_Values.Look<bool>(ref this.protectApparel, "protectApparel", true, false);
             Scribe_Collections.Look<RWrd_RouteDef>(ref this.routes, "routes", LookMode.Def, Array.Empty<object>());
@@ -712,6 +721,16 @@ namespace Electromagnetic.Core
         public override void Tick()
         {
             base.Tick();
+            RimpsycheBridge.Tick(this);
+            if (Find.TickManager.TicksGame % 60 == 0)
+            {
+                float challenge = CombatThreat.CurrentChallenge(this.pawn);
+                if (challenge > 0f)
+                {
+                    this.energy.AddExpToPool(this.energy.OldXpPerSecond() * challenge);
+                }
+                this.energy.DrainExpPool();
+            }
             //最大能量赋值
             if (Find.TickManager.TicksGame % 360000 == 0)
             {
@@ -848,6 +867,17 @@ namespace Electromagnetic.Core
         public bool SDRecharge = false;
         public int SDRechargeTime = 0;
         public int SDTolerance = 0;
+
+        public string heartAspectDefName = null;
+        public bool heartUnlocked = false;
+        public float heartDeviation = 0f;
+        public float heartAlignment = 0f;
+        public int heartBelowThresholdTicks = 0;
+        public float emotionPressure = 0f;
+        public int lastEmotionBurstTick = -1;
+        public int lastHeartDailyTick = -1;
+        public int lastLovedThoughtTick = -999999;
+        public Dictionary<string, int> emotionCooldown = new Dictionary<string, int>();
 
         public HediffStage stage;
 

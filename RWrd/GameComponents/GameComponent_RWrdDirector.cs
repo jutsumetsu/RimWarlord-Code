@@ -100,9 +100,17 @@ namespace Electromagnetic.GameComponents
             if (fi.parms.target == null) fi.parms.target = target ?? Find.AnyPlayerHomeMap;
             if (fi.parms.target == null) return false;
 
-            return persona.TryFire(fi);
+            DirectorLetterFlavor.PendingSpeaker = persona.def;
+            try
+            {
+                return persona.TryFire(fi);
+            }
+            finally
+            {
+                DirectorLetterFlavor.PendingSpeaker = null;
+            }
         }
-        private bool CanStart(DirectorSceneDef def)
+        public bool CanStart(DirectorSceneDef def)
         {
             if (def == null || stage < def.minStage) return false;
 
@@ -133,6 +141,7 @@ namespace Electromagnetic.GameComponents
             List<DirectorSceneDef> candidates = new List<DirectorSceneDef>();
             foreach (DirectorSceneDef def in DefDatabase<DirectorSceneDef>.AllDefs)
             {
+                if (def.eventDriven) continue;
                 if (CanStart(def)) candidates.Add(def);
             }
             if (candidates.Count == 0) return;

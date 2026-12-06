@@ -445,6 +445,174 @@ namespace Electromagnetic.Core
             }
         }
         /// <summary>
+        /// 向经验池添加经验
+        /// </summary>
+        /// <param name="amount"></param>
+        public void AddExpToPool(float amount)
+        {
+            if (amount <= 0f) return;
+            this.pendingExp += amount;
+        }
+        /// <summary>
+        /// 可以接收池经验
+        /// </summary>
+        public bool CanAcceptPoolExp
+        {
+            get
+            {
+                if (this.level < this.LevelMax) return true;
+                if (this.exp >= this.MaxExp) return false;
+                if (this.exp >= 9900f && !this.IsUltimate) return false;
+                return true;
+            }
+        }
+        /// <summary>
+        /// 从池获取经验
+        /// </summary>
+        /// <param name="amount"></param>
+        public void AddExpFromPool(float amount)
+        {
+            if (amount <= 0f) return;
+
+            if (this.level < this.LevelMax)
+            {
+                this.exp += amount;
+                while (this.exp >= this.MaxExp && this.level < this.LevelMax)
+                {
+                    this.SetLevel();
+                }
+                return;
+            }
+
+            while (amount > 0f && this.CanAcceptPoolExp)
+            {
+                float next = this.NextFinalExp();
+                if (next <= this.exp) break;
+
+                float cost = this.PoolCostPerExp();
+                float needExp = next - this.exp;
+                float needPool = needExp * cost;
+
+                if (amount >= needPool)
+                {
+                    amount -= needPool;
+                    this.exp = next;
+                }
+                else
+                {
+                    this.exp += amount / cost;
+                    amount = 0f;
+                }
+            }
+
+            if (this.exp > this.MaxExp) this.exp = this.MaxExp;
+        }
+
+        private float NextFinalExp()
+        {
+            if (this.exp < 9000f) return 9000f;
+            if (this.exp < 9900f) return 9900f;
+            if (this.exp < 9990f) return 9990f;
+            return 9999f;
+        }
+
+        private float PoolCostPerExp()
+        {
+            if (this.exp < 9000f) return 100000f / 9000f;
+            if (this.exp < 9900f) return 100000f / 900f;
+            if (this.exp < 9990f) return 100000f / 90f;
+            return 100000f / 9f;
+        }
+
+        public int FinalStep()
+        {
+            if (this.level < this.LevelMax) return 100;
+            if (this.exp < 9000f) return 100;
+            if (this.exp < 9900f) return 1000;
+            if (this.exp < 9990f) return 100;
+            if (this.exp < 9999f) return 10;
+            return 1;
+        }
+
+        public void DrainExpPool()
+        {
+            if (this.pendingExp <= 0f) return;
+            if (!this.CanAcceptPoolExp) return;
+            if (this.pawn.GetPowerRoot().SDWeak) return;
+
+            int step = this.FinalStep();
+            if (step <= 0) return;
+
+            int take = (int)Math.Floor(this.pendingExp / step);
+            if (take <= 0) return;
+
+            float amount = take * step;
+            this.pendingExp -= amount;
+            this.AddExpFromPool(amount);
+        }
+
+        private static readonly int[] OldRateLevels =
+        [
+            0, 1, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 98, 99
+        ];
+
+        private static readonly float[] OldRateValues =
+        [
+            500f, 50f, 80f, 100f, 140f, 125f, 85f,
+            25f, 30f, 35f, 40f, 55f, 70f, 60f, 50f
+        ];
+
+        public float OldXpPerSecond()
+        {
+            int l = Mathf.Clamp(this.level, 0, 99);
+            if (l <= OldRateLevels[0]) return OldRateValues[0];
+
+            for (int i = 1; i < OldRateLevels.Length; i++)
+            {
+                if (l <= OldRateLevels[i])
+                {
+                    int loLevel = OldRateLevels[i - 1];
+                    int hiLevel = OldRateLevels[i];
+                    float lo = OldRateValues[i - 1];
+                    float hi = OldRateValues[i];
+                    float t = (l - loLevel) / (float)(hiLevel - loLevel);
+                    return Mathf.Lerp(lo, hi, t);
+                }
+            }
+
+            return OldRateValues[OldRateValues.Length - 1];
+        }
+        public void EmotionalBreakthrough(int addLevels)
+        {
+            if (this.level >= 97) return;
+            if (this.pawn.GetPowerRoot().SDWeak) return;
+
+            int add = Mathf.Clamp(addLevels, 2, 8);
+            int target = Mathf.Min(97, this.level + add);
+            if (target <= this.level) return;
+
+            GenExplosion.DoExplosion(pawn.PositionHeld, pawn.MapHeld, 1f, DamageDefOf.Bomb, pawn, 0, 0, null, null, null, null, null, 0, 0, null, null, 0, false, null, 0, 0, 0, false, null, null, null, false);
+
+            this.level = target;
+            this.exp = 0f;
+
+
+            if (this.level >= 50)
+            {
+                Hediff hediff = pawn.health.hediffSet.GetFirstHediffOfDef(RWrd_DefOf.RWrd_Flight);
+                if (hediff != null)
+                {
+                    pawn.health.RemoveHediff(hediff);
+                    Hediff newHediff = HediffMaker.MakeHediff(RWrd_DefOf.RWrd_Antigravity, this.pawn);
+                    pawn.health.AddHediff(newHediff);
+                }
+            }
+
+
+            this.pawn.UpdatePowerRootStageInfo();
+            this.OnPostSetLevel();
+        }
+        /// <summary>
         /// 强制设置经验
         /// </summary>
         /// <param name="num">数值</param>
@@ -568,6 +736,10 @@ namespace Electromagnetic.Core
         /// </summary>
         public void SetLevel()
         {
+            if (this.level >= 97 && !RimpsycheBridge.CanPassHeartGate(this.pawn) && !this.pawn.GetPowerRoot().SDWeak)
+            {
+                return;
+            }
             bool flag = this.IsUpdateLevelTiming();
             if (flag)
             {
@@ -620,6 +792,7 @@ namespace Electromagnetic.Core
             Scribe_Values.Look<float>(ref this.energy, "energy", 0f, false);
             Scribe_Values.Look<float>(ref this.exp, "exp", 0f, false);
             Scribe_Values.Look<float>(ref this.Oexp, "oexp", 0f, false);
+            Scribe_Values.Look<float>(ref this.pendingExp, "pendingExp", 0f, false);
             Scribe_Values.Look<float>(ref this.completerealm, "completerealm", 0f, false);
             Scribe_Values.Look<float>(ref this.outputPower, "outputpower", 1f, false);
             Scribe_Values.Look<float>(ref this.wavePower, "wavePower", 1f, false);
@@ -688,6 +861,10 @@ namespace Electromagnetic.Core
         /// 原经验值
         /// </summary>
         public float Oexp = 0f;
+        /// <summary>
+        /// 经验池
+        /// </summary>
+        public float pendingExp = 0f;
         /// <summary>
         /// 伤害
         /// </summary>

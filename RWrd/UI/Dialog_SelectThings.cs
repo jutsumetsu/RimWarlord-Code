@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Globalization;
 using RimWorld;
-using UnityEngine.Diagnostics;
 using UnityEngine;
 using Verse;
 using Verse.Sound;
@@ -329,7 +328,7 @@ namespace Electromagnetic.UI
                 SoundDefOf.Click.PlayOneShotOnCamera();
                 GenPlace.TryPlaceThing(thing, root.pawn.Position, root.pawn.Map, ThingPlaceMode.Near);
                 root.energy.SetEnergy(-(float)valueToReduce);
-                root.energy.SetExp(0.1f * -(float)valueToReduce);
+                root.energy.AddExpToPool(0.1f * (float)valueToReduce);
                 ability.SetMastery(0.05f);
             }
             Close();

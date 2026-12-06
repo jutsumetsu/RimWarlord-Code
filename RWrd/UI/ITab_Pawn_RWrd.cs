@@ -224,6 +224,9 @@ namespace Electromagnetic.UI
                         }
                     }
                 }
+                Text.Font = GameFont.Small;
+                RimpsycheBridge.DrawITabSection(listing_Standard, this.root);
+                Text.Font = GameFont.Medium;
                 listing_Standard.Gap(10f);
                 //经验值进度条
                 Rect rectBar = listing_Standard.GetRect(30f, 1f);

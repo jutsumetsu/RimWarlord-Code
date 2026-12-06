@@ -49,12 +49,12 @@ namespace Electromagnetic.Core
                             float deltaCR = 0.0003f * (root.MartialTalent * 2.5f);
                             if (currentLevel == 0)
                             {
-                                root.energy.SetExp(200);
+                                root.energy.AddExpToPool(200);
                                 counter += 1;
                             }
                             else
                             {
-                                root.energy.SetExp(25);
+                                root.energy.AddExpToPool(25);
                                 counter += 1;
                             }
                             if (root.energy.OnMaxLevel)

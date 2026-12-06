@@ -60,7 +60,7 @@ namespace Electromagnetic.Abilities
             {
                 Hediff_RWrd_PowerRoot root = Caster.GetPowerRoot();
                 root.energy.SetEnergy((int)Math.Floor(this.EnergyReduce * Ability.outputPower));
-                root.energy.SetExp(0.1f * -(float)this.Props.rEnergy);
+                root.energy.AddExpToPool(0.1f * -(float)this.Props.rEnergy);
                 if (!Props.masterySA)
                 {
                     ((RWrd_PsyCastBase)this.parent).SetMastery(0.2f * (root.MartialTalent * 2.3f));

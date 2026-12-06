@@ -1,5 +1,6 @@
 ﻿using Electromagnetic.Abilities;
 using Electromagnetic.Core;
+using Electromagnetic.Setting;
 using RimWorld;
 using System;
 using System.Collections.Generic;
@@ -41,6 +42,17 @@ namespace Electromagnetic.UI
             get
             {
                 string text = this.ability.Tooltip;
+                if (DebugSettings.godMode && this.Pawn != null && this.Pawn.IsHavePowerRoot())
+                {
+                    Hediff_RWrd_PowerRoot root = this.Pawn.GetPowerRoot();
+                    int rate = Mathf.Clamp(
+                        RWrdSettings.SDDefaultSuccessRate
+                        + root.SDTolerance
+                        + RimpsycheBridge.GetMillionHpBonus(this.Pawn),
+                        0,
+                        100);
+                    text += "\n\n" + "RWrd_SDSuccessRateDev".Translate(rate);
+                }
                 return text;
             }
         }

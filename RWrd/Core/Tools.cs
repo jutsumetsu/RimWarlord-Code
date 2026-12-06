@@ -275,7 +275,6 @@ namespace Electromagnetic.Core
             if (attacker == null || victim == null || victim.Dead) return null;
             if (!attacker.IsHavePowerRoot() || !victim.IsHavePowerRoot()) return null;
             if (attacker == victim) return null;
-            if (victim.GetPowerRoot().energy.AvailableLevel < 50) return null;
             if (!forcePrecise && !ShouldPreciseHit(attacker, victim)) return null;
 
             bool hasFace = TryGetRegion(victim, "Skull", out BodyPartRecord skull, out BodyPartRecord brain);
@@ -497,8 +496,9 @@ namespace Electromagnetic.Core
                 int rrMin = 1 + Mathf.FloorToInt(Croot.SDTolerance / 60);
                 int rrMax = 6 - Mathf.CeilToInt(Croot.SDTolerance / 25);
                 int fateDice = UnityEngine.Random.Range(1, 101);
-                int tolerence = RWrdSettings.SDDefaultSuccessRate + Croot.SDTolerance;
-                if (tolerence < 100)
+                int bonus = RimpsycheBridge.GetMillionHpBonus(caster);
+                int tolerence = Mathf.Clamp(RWrdSettings.SDDefaultSuccessRate + Croot.SDTolerance + bonus, 0, 100);
+                if (Croot.SDTolerance < 90)
                 {
                     if (fateDice <= tolerence)
                     {
@@ -508,7 +508,7 @@ namespace Electromagnetic.Core
                     else
                     {
                         Tools.ExplodeBack(caster);
-                        caster.Kill(dinfo);
+                        WargodDeathUtility.ForceDying(caster);
                     }
                 }
                 else

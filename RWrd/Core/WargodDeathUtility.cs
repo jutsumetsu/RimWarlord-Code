@@ -1,4 +1,6 @@
-﻿using RimWorld;
+﻿using Electromagnetic.Abilities;
+using Electromagnetic.Setting;
+using RimWorld;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -6,8 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
-using Electromagnetic.Abilities;
-using Electromagnetic.Setting;
+using Verse.AI;
 
 namespace Electromagnetic.Core
 {
@@ -82,6 +83,8 @@ namespace Electromagnetic.Core
                 return true;
             }
 
+            if (!ShouldStartDying(pawn)) return true;
+
             StartDying(pawn);
             return true;
         }
@@ -96,6 +99,8 @@ namespace Electromagnetic.Core
                 EnsureDefiance(pawn);
                 return true;
             }
+
+            if (!ShouldStartDying(pawn)) return true;
 
             StartDying(pawn);
             return true;
@@ -180,6 +185,16 @@ namespace Electromagnetic.Core
 
             Hediff dying = HediffMaker.MakeHediff(RWrd_DefOf.RWrd_WargodDying, pawn);
             pawn.health.AddHediff(dying);
+
+            if (!pawn.IsPlayerControlled && pawn.jobs != null)
+            {
+                if (pawn.jobs.curJob != null)
+                {
+                    pawn.jobs.EndCurrentJob(JobCondition.InterruptForced, startNewJob: false);
+                }
+                pawn.jobs.ClearQueuedJobs();
+            }
+
             RestoreHeadForDignity(pawn);
         }
 
@@ -245,6 +260,7 @@ namespace Electromagnetic.Core
 
             pawn.health.RestorePart(head, null, false);
             pawn.health.AddHediff(HediffDefOf.MissingBodyPart, brain);
+            pawn.Drawer.renderer.SetAllGraphicsDirty();
         }
 
         private static bool ShouldStartDying(Pawn pawn)
@@ -254,8 +270,12 @@ namespace Electromagnetic.Core
 
             if (root.energy.IsUltimate) return !HasAnyPart(pawn);
 
+            int level = root.energy.AvailableLevel;
             bool heart = HasHeart(pawn);
             bool brain = HasBrain(pawn);
+
+            if (level < 25) return true;
+            if (level < 50) return !heart || !brain;
             return !heart && !brain;
         }
 

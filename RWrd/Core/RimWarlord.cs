@@ -22,11 +22,11 @@ namespace Electromagnetic.Core
         }
         public override void DoSettingsWindowContents(Rect inRect)
         {
-            Listing_Standard listingStandard = new Listing_Standard();
-            listingStandard.ColumnWidth = inRect.width * 0.48f;
+            Listing_Standard listingStandard = new Listing_Standard
+            {
+                ColumnWidth = inRect.width * 0.48f
+            };
             listingStandard.Begin(inRect);
-            //启用经验补正因子
-            listingStandard.CheckboxLabeled("RWrd_EnableExpCorrectionFactor".Translate(), ref RWrdSettings.EnableExpCorrectionFactor);
             //强者无需饮食
             listingStandard.CheckboxLabeled("RWrd_NoFoodDrinkRequired".Translate(), ref RWrdSettings.NoFoodDrinkRequired, "RWrd_NoFoodDrinkRequiredDesc".Translate());
             //强者无需睡觉

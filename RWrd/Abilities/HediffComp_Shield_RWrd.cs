@@ -280,7 +280,7 @@ namespace Electromagnetic.Abilities
                     {
                         Hediff_RWrd_PowerRoot root = pawn.GetPowerRoot();
                         root.energy.SetEnergy((float)(-num));
-                        root.energy.SetExp(0.1f * (float)(-(float)num));
+                        root.energy.AddExpToPool(0.1f * (float)num);
                         if (catOwner) this.cat.Ability.SetMastery(0.01f);
                     }
                     //this.energy -= num;

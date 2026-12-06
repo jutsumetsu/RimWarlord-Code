@@ -92,8 +92,9 @@ namespace Electromagnetic.Abilities
                     if (reduceEnergy <= this.root.energy.energy)
                     {
                         this.pawn.health.RestorePart(part, null, true);
+                        this.pawn.Drawer.renderer.SetAllGraphicsDirty();
                         this.root.energy.SetEnergy(-reduceEnergy);
-                        this.root.energy.SetExp(0.1f * (-reduceEnergy));
+                        this.root.energy.AddExpToPool(0.1f * (reduceEnergy));
                         if (part != null && !this.pawn.health.hediffSet.PartIsMissing(part))
                         {
                             Hediff hediff = HediffMaker.MakeHediff(RWrd_DefOf.RWrd_Regenerating, this.pawn, part);

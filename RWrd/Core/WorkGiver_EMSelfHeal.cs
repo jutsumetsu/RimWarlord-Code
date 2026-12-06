@@ -13,11 +13,7 @@ namespace Electromagnetic.Core
     {
         public override bool HasJobOnThing(Pawn pawn, Thing t, bool forced = false)
         {
-            if (pawn != t || pawn.playerSettings == null || !pawn.playerSettings.selfTend)
-            {
-                return false;
-            }
-            if (!HealthAIUtility.ShouldEverReceiveMedicalCareFromPlayer(pawn))
+            if (pawn != t)
             {
                 return false;
             }
@@ -34,9 +30,7 @@ namespace Electromagnetic.Core
 
         public override Job JobOnThing(Pawn pawn, Thing t, bool forced = false)
         {
-            Job job = pawn.TryMakeRWrdSelfHealJob();
-            if (job != null) return job;
-            return base.JobOnThing(pawn, t, forced);
+            return pawn.TryMakeRWrdSelfHealJob();
         }
     }
 }

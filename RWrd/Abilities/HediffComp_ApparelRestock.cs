@@ -143,7 +143,7 @@ namespace Electromagnetic.Abilities
                 }
 
                 root.energy.SetEnergy(-cost);
-                root.energy.SetExp(0.1f * -cost);
+                root.energy.AddExpToPool(0.1f * cost);
                 atomSplit.SetMastery(0.05f);
                 pending.RemoveAt(i);
             }

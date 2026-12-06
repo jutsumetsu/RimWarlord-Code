@@ -35,9 +35,55 @@ namespace Electromagnetic.GameComponents
         public int cooldownDays;
         public bool once;
         public string conditionKey;         // C# 条件注册表的 key，空 = 无条件
+        public bool eventDriven; // true = 只能由事件响应触发
         public DirectorLayout layout = DirectorLayout.Auto;
         public List<DirectorBeat> beats = new List<DirectorBeat>();
         public List<DirectorBeat> timeoutBeats = new List<DirectorBeat>();
+    }
+    public enum DirectorFactionFilter
+    {
+        Any,
+        Hostile,
+        NonHostile,
+        Player,
+        Other
+    }
+
+    public sealed class DirectorEventContext
+    {
+        public string kind;
+        public IncidentDef incident;
+        public IncidentCategoryDef incidentCategory;
+        public LetterDef letterDef;
+        public Faction faction;
+        public int points;
+        public Pawn pawn;
+        public Building building;
+
+        public DirectorEventContext(string kind)
+        {
+            this.kind = kind;
+        }
+    }
+
+    public class DirectorLetterFlavorDef : Def
+    {
+        public string eventKind;                       // null/空 = 任意
+        public List<IncidentDef> incidentDefs = new List<IncidentDef>();
+        public List<IncidentCategoryDef> incidentCategories = new List<IncidentCategoryDef>();
+        public LetterDef letterDef;                    // null = 任意
+        public DirectorFactionFilter factionFilter = DirectorFactionFilter.Any;
+        public int minPoints = -1;                     // -1 = 不限
+        public int maxPoints = -1;
+        public int priority;
+        public StorytellerDef speaker;
+        public DirectorStage minStage = DirectorStage.Signs;
+        public DirectorStage maxStage = DirectorStage.Active;
+        public float weight = 1f;
+        public float letterChance = 0.15f;    // Signs 触发概率
+        public float overlayChance = 0.08f;   // Active 触发概率
+        public DirectorSceneDef overlayScene; // Active 场景
+        public List<string> textKeys = new List<string>();
     }
     public sealed class DirectorSceneState : IExposable
     {

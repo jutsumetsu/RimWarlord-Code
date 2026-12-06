@@ -55,10 +55,8 @@ namespace Electromagnetic.Abilities
             {
                 float mastery = (float)this.Ability.mastery;
 
-                int num = Find.WorldGrid.TraversalDistanceBetween(
-                    this.Caster.GetCaravan() != null ? this.Caster.GetCaravan().Tile : this.Caster.Map.Tile,
-                    target.Tile
-                );
+                int num = GetTraversalDistance(target);
+                if (num == int.MaxValue) return 0f;
 
                 float rEnergy = num * -50;
                 rEnergy *= (float)Math.Floor((100 - mastery / 2) * 0.001f);
@@ -70,46 +68,38 @@ namespace Electromagnetic.Abilities
         {
             return parent.def.verbProperties.range;
         }
+        private int GetTraversalDistance(GlobalTargetInfo target)
+        {
+            PlanetTile start = this.Caster.GetCaravan() != null
+                ? this.Caster.GetCaravan().Tile
+                : this.Caster.Map.Tile;
 
+            int dist = Find.WorldGrid.TraversalDistanceBetween(
+                start, target.Tile,
+                passImpassable: true,
+                int.MaxValue,
+                canTraverseLayers: true);
+
+            if (dist == int.MaxValue) return int.MaxValue;
+
+            if (start.Layer != target.Tile.Layer)
+            {
+                int factor = Mathf.Max(1, Mathf.CeilToInt(target.Tile.LayerDef.rangeDistanceFactor));
+                dist = (dist == 0) ? factor : dist * factor;
+            }
+
+            return dist;
+        }
         public override bool Valid(GlobalTargetInfo target, bool throwMessages = false)
         {
-            int num = Find.WorldGrid.TraversalDistanceBetween(
-                this.Caster.GetCaravan() != null ? this.Caster.GetCaravan().Tile : this.Caster.Map.Tile,
-                target.Tile
-            );
+            if (!target.IsValid || this.Caster == null) return false;
 
-            if (num < GetRangeForPawn(this.Caster) + 1f && num >= 0 && EnergyReduce(target) <= this.Caster.GetPowerRoot().energy.energy)
-            {
-                return true;
-            }
+            int num = GetTraversalDistance(target);
+            if (num == int.MaxValue) return false;
 
-            return false;
-        }
-        public override void OnGizmoUpdate()
-        {
-            base.OnGizmoUpdate();
+            if (num > GetRangeForPawn(this.Caster)) return false;
 
-            if ((Find.CurrentMap == null && Caster != null)||(WorldRendererUtility.WorldSelected))
-            {
-                int tile = Caster.Tile;
-                int range = GetRangeForPawn(Caster);
-                GenDraw.DrawWorldRadiusRing(tile, range);
-            }
-            else if (Caster.Spawned)
-            {
-                float radius = GetRadius();
-                GenDraw.DrawRadiusRing(Caster.Position, radius);
-            }
-        }
-        public override string WorldMapExtraLabel(GlobalTargetInfo target)
-        {
-            if ((WorldRendererUtility.WorldSelected))
-            {
-                int tile = Caster.Tile;
-                int range = GetRangeForPawn(Caster);
-                GenDraw.DrawWorldRadiusRing(tile, range);
-            }
-            return null;
+            return EnergyReduce(target) <= this.Caster.GetPowerRoot().energy.energy;
         }
         private int GetRangeForPawn(Pawn caster)
         {
@@ -120,9 +110,26 @@ namespace Electromagnetic.Abilities
         {
             Pawn casterPawn = this.Caster;
             Hediff_RWrd_PowerRoot root = this.Caster.GetPowerRoot();
-            Map targetMap = (target.WorldObject as MapParent)?.Map;
+            MapParent targetParent = target.WorldObject as MapParent;
+            Map targetMap = targetParent?.Map;
+
+            if (targetMap == null && targetParent != null &&
+                target.Tile.Valid && target.Tile.LayerDef.isSpace)
+            {
+                targetMap = GetOrGenerateMapUtility.GetOrGenerateMap(
+                    target.Tile, targetParent.def);
+            }
             Caravan casterCaravan = casterPawn.GetCaravan();
             List<Pawn> pawns = PawnsToTeleport(casterPawn).ToList();
+            if (!pawns.Contains(casterPawn))
+            {
+                pawns.Add(casterPawn);
+            }
+            if (pawns.Count == 0)
+            {
+                Messages.Message("RWrd_WorldFlyInvalid".Translate(), MessageTypeDefOf.RejectInput);
+                return;
+            }
             Log.Message($"[DEBUG] Teleporting {pawns.Count} pawns: {string.Join(", ", pawns.Select(x => x.LabelShort))}");
 
             if (casterPawn.Spawned)
@@ -198,8 +205,13 @@ namespace Electromagnetic.Abilities
                 {
                     foreach (Pawn p in pawns)
                     {
+                        if (p.Spawned)
+                        {
+                            p.teleporting = true;
+                            p.ExitMap(false, Rot4.Invalid);
+                            p.teleporting = false;
+                        }
                         caravan.AddPawn(p, true);
-                        p.ExitMap(false, Rot4.Invalid);
                     }
                 }
                 root.energy.SetEnergy((int)Math.Floor(this.EnergyReduce(target)));
@@ -213,9 +225,27 @@ namespace Electromagnetic.Abilities
             //没有就创建远行队
             else
             {
-                CaravanMaker.MakeCaravan(pawns, casterPawn.Faction, target.Tile, false);
                 foreach (Pawn p in pawns)
-                    p.ExitMap(false, Rot4.Invalid);
+                {
+                    if (p.Spawned)
+                    {
+                        p.teleporting = true;
+                        p.ExitMap(false, Rot4.Invalid);
+                        p.teleporting = false;
+                    }
+                }
+
+                Caravan caravanNew = CaravanMaker.MakeCaravan(
+                    pawns, casterPawn.Faction, target.Tile, true);
+
+                foreach (Pawn p in pawns)
+                {
+                    if (!caravanNew.PawnsListForReading.Contains(p))
+                    {
+                        caravanNew.AddPawn(p, true);
+                    }
+                }
+
                 root.energy.SetEnergy((int)Math.Floor(this.EnergyReduce(target)));
             }
             if (!Valid(target))

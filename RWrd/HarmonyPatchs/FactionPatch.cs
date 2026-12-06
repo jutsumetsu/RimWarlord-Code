@@ -304,5 +304,16 @@ namespace Electromagnetic.HarmonyPatchs
                 }
             }
         }
+        [HarmonyPatch(typeof(SettlementDefeatUtility), nameof(SettlementDefeatUtility.CheckDefeated))]
+        internal static class SettlementDefeatUtility_NonHostilePatch
+        {
+            [HarmonyPrefix]
+            private static bool Prefix(Settlement factionBase)
+            {
+                return factionBase?.Faction == null ||
+                       factionBase.Faction == Faction.OfPlayer ||
+                       factionBase.Faction.HostileTo(Faction.OfPlayer);
+            }
+        }
     }
 }
