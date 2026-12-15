@@ -724,12 +724,21 @@ namespace Electromagnetic.Core
             RimpsycheBridge.Tick(this);
             if (Find.TickManager.TicksGame % 60 == 0)
             {
+                float before = this.energy.pendingExp;
+                int oldLevel = this.energy.level;
+                float oldExp = this.energy.Exp;
                 float challenge = CombatThreat.CurrentChallenge(this.pawn);
                 if (challenge > 0f)
                 {
-                    this.energy.AddExpToPool(this.energy.OldXpPerSecond() * challenge);
+                    int level = this.energy.level;
+                    float factor = level >= this.energy.LevelMax ? 1f :
+                        Mathf.Lerp(1.5f, 2f, Mathf.InverseLerp(40f, 50f, level));
+                    this.energy.AddExpToPool(this.energy.OldXpPerSecond() * factor * challenge);
                 }
+                float afterGain = this.energy.pendingExp;
                 this.energy.DrainExpPool();
+                /*if (Prefs.DevMode)
+                    Log.Message($"[RWrdXP] PAY t={Find.TickManager.TicksGame} {this.pawn.ThingID} challenge={challenge} rate={this.energy.OldXpPerSecond()} gain={afterGain - before} xpFactor={RWrdSettings.XpFactor} pool={before}->{afterGain}->{this.energy.pendingExp} level={oldLevel}->{this.energy.level} exp={oldExp}->{this.energy.Exp} cap={RWrdSettings.GlobalLevelLimit} weak={this.SDWeak} can={this.energy.CanAcceptPoolExp} step={this.energy.FinalStep()}");*/
             }
             //最大能量赋值
             if (Find.TickManager.TicksGame % 360000 == 0)

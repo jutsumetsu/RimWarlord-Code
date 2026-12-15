@@ -232,23 +232,34 @@ namespace Electromagnetic.Core
             if (IsPartDestroyed(pawn, vital)) return false;
             return true;
         }
-
+        public static bool CanUseHitPartSystem(Pawn attacker, Pawn victim)
+        {
+            if (attacker == null || victim == null || victim.Dead || attacker == victim) return false;
+            if (!attacker.IsHavePowerRoot()) return false;
+            Hediff_RWrd_PowerRoot root = attacker.GetPowerRoot();
+            if (root?.energy == null) return false;
+            if (attacker.MentalStateDef == MentalStateDefOf.SocialFighting && root.noFightDeath)
+                return false;
+            return victim.IsHavePowerRoot() || CombatThreat.HighChallengeHuman(attacker, victim);
+        }
         /// <summary>
         /// 精准命中率：MeleeHitChance + 双方 level/complete realm 差值修正。
         /// </summary>
         public static bool ShouldPreciseHit(Pawn attacker, Pawn victim)
         {
-            if (attacker == null || victim == null || victim.Dead) return false;
-            if (!attacker.IsHavePowerRoot() || !victim.IsHavePowerRoot()) return false;
-            if (attacker == victim) return false;
-
+            if (!CanUseHitPartSystem(attacker, victim)) return false;
             Hediff_RWrd_PowerRoot aRoot = attacker.GetPowerRoot();
-            Hediff_RWrd_PowerRoot vRoot = victim.GetPowerRoot();
-            if (aRoot?.energy == null || vRoot?.energy == null) return false;
-
-            int levelDifference = aRoot.energy.AvailableLevel + aRoot.energy.FinalLevelOffset
-                - vRoot.energy.AvailableLevel - vRoot.energy.FinalLevelOffset;
-            int crDifference = aRoot.energy.AvailableCompleteRealm() - vRoot.energy.AvailableCompleteRealm();
+            if (aRoot?.energy == null) return false;
+            int levelDifference = 0;
+            int crDifference = 0;
+            if (victim.IsHavePowerRoot())
+            {
+                Hediff_RWrd_PowerRoot vRoot = victim.GetPowerRoot();
+                if (vRoot?.energy == null) return false;
+                levelDifference = aRoot.energy.AvailableLevel + aRoot.energy.FinalLevelOffset
+                    - vRoot.energy.AvailableLevel - vRoot.energy.FinalLevelOffset;
+                crDifference = aRoot.energy.AvailableCompleteRealm() - vRoot.energy.AvailableCompleteRealm();
+            }
             float levelGap = Mathf.Clamp(levelDifference, -20f, 20f);
             float realmGap = Mathf.Clamp(crDifference, -40f, 40f);
 
@@ -267,15 +278,11 @@ namespace Electromagnetic.Core
         /// </summary>
         public static BodyPartRecord SelectHitPart(Pawn attacker, Pawn victim, bool forcePrecise = false)
         {
-            Hediff_RWrd_PowerRoot aRoot = attacker.GetPowerRoot();
-            if (attacker.MentalStateDef == MentalStateDefOf.SocialFighting && aRoot != null && aRoot.noFightDeath)
+            if (forcePrecise)
             {
-                return null;
+                if (!CanUseHitPartSystem(attacker, victim)) return null;
             }
-            if (attacker == null || victim == null || victim.Dead) return null;
-            if (!attacker.IsHavePowerRoot() || !victim.IsHavePowerRoot()) return null;
-            if (attacker == victim) return null;
-            if (!forcePrecise && !ShouldPreciseHit(attacker, victim)) return null;
+            else if (!ShouldPreciseHit(attacker, victim)) return null;
 
             bool hasFace = TryGetRegion(victim, "Skull", out BodyPartRecord skull, out BodyPartRecord brain);
             bool hasChest = TryGetRegion(victim, "Ribcage", out BodyPartRecord ribcage, out BodyPartRecord heart);

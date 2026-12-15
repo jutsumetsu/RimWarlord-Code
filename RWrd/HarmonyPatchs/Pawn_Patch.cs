@@ -503,26 +503,33 @@ namespace Electromagnetic.HarmonyPatchs
         [HarmonyPatch(typeof(Thing), nameof(Thing.TakeDamage))]
         static class Thing_TakeDamage_CombatThreatPatch
         {
-            [HarmonyPostfix]
-            public static void Postfix(Thing __instance, DamageInfo dinfo, DamageResult __result)
-            {
-                if (__result == null) return;
+            private static bool UseOriginalForWindow = false;
 
+            [HarmonyPrefix]
+            [HarmonyPriority(1000)]
+            public static void Prefix(DamageInfo dinfo, out float __state)
+            {
+                __state = dinfo.Amount;
+            }
+
+            [HarmonyPostfix]
+            public static void Postfix(Thing __instance, DamageInfo dinfo,
+                DamageResult __result, float __state)
+            {
                 Pawn victim = __instance as Pawn;
                 Pawn attacker = dinfo.Instigator as Pawn;
                 if (victim == null || attacker == null || victim == attacker) return;
-
-                if (attacker.GetPowerRoot() != null)
-                {
-                    CombatThreat.RecordPlayerHit(
-                        attacker, victim, dinfo.Amount, __result.totalDamageDealt);
-                }
-
-                if (victim.GetPowerRoot() != null)
-                {
-                    CombatThreat.RecordIncomingHit(
-                        victim, attacker, dinfo.Amount, __result.totalDamageDealt);
-                }
+                bool a = attacker.GetPowerRoot() != null;
+                bool v = victim.GetPowerRoot() != null;
+                if (!a && !v) return;
+                float actual = __result == null ? -1f : __result.totalDamageDealt;
+                float pre = UseOriginalForWindow ? __state : dinfo.Amount;
+                /*if (Prefs.DevMode)
+                    Log.Message($"[RWrdXP] HIT t={Find.TickManager.TicksGame} {attacker.ThingID}->{victim.ThingID} roots={a}/{v} hostile={victim.HostileTo(attacker)}/{attacker.HostileTo(victim)} raw={__state} post={dinfo.Amount} used={pre} actual={actual}");
+                */
+                if (__result == null) return;
+                if (a) CombatThreat.RecordPlayerHit(attacker, victim, dinfo.Amount, actual, pre);
+                if (v) CombatThreat.RecordIncomingHit(victim, attacker, dinfo.Amount, actual, pre);
             }
         }
         public static List<string> shellParts = new List<string>()
@@ -563,17 +570,39 @@ namespace Electromagnetic.HarmonyPatchs
         [HarmonyPriority(900)]
         public static class Thing_TakeDamage_WargodHitPart
         {
+            [System.ThreadStatic]
+            private static System.Collections.Generic.Stack<(Pawn attacker, Pawn victim, bool allowed)> hits;
+
             [HarmonyPrefix]
-            public static void Prefix(Thing __instance, ref DamageInfo dinfo)
+            public static void Prefix(Thing __instance, ref DamageInfo dinfo, out bool __state)
             {
+                __state = false;
                 Pawn victim = __instance as Pawn;
-                if (victim == null || victim.Dead || dinfo.HitPart != null) return;
-
                 Pawn attacker = dinfo.Instigator as Pawn;
-                if (attacker == null) return;
-
+                if (victim == null || attacker == null) return;
+                bool allowed = Tools.CanUseHitPartSystem(attacker, victim);
+                hits ??= new System.Collections.Generic.Stack<(Pawn attacker, Pawn victim, bool allowed)>();
+                hits.Push((attacker, victim, allowed));
+                __state = true;
+                if (!allowed || dinfo.HitPart != null) return;
                 BodyPartRecord part = Tools.SelectHitPart(attacker, victim);
                 if (part != null) dinfo.SetHitPart(part);
+            }
+
+            public static bool AllowedForImpact(Pawn attacker, Pawn victim)
+            {
+                if (hits != null && hits.Count > 0)
+                {
+                    var hit = hits.Peek();
+                    if (hit.attacker == attacker && hit.victim == victim) return hit.allowed;
+                }
+                return Tools.CanUseHitPartSystem(attacker, victim);
+            }
+
+            [HarmonyFinalizer]
+            public static void Finalizer(bool __state)
+            {
+                if (__state) hits.Pop();
             }
         }
         [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.PostApplyDamage))]
@@ -585,13 +614,7 @@ namespace Electromagnetic.HarmonyPatchs
                 Pawn victim = Traverse.Create(__instance).Field("pawn").GetValue<Pawn>();
                 Pawn attacker = dinfo.Instigator as Pawn;
                 if (victim == null || victim.Dead || attacker == null) return;
-                if (!attacker.IsHavePowerRoot() || !victim.IsHavePowerRoot()) return;
-                Hediff_RWrd_PowerRoot aRoot = attacker.GetPowerRoot();
-                if (attacker.MentalStateDef == MentalStateDefOf.SocialFighting
-                    && aRoot != null && aRoot.noFightDeath)
-                {
-                    return;
-                }
+                if (!Thing_TakeDamage_WargodHitPart.AllowedForImpact(attacker, victim)) return;
 
                 BodyPartRecord shell = dinfo.HitPart;
                 BodyPartRecord vital = Tools.GetImpactVital(victim, shell, out float ratio);

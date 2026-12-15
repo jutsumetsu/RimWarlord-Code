@@ -451,7 +451,7 @@ namespace Electromagnetic.Core
         public void AddExpToPool(float amount)
         {
             if (amount <= 0f) return;
-            this.pendingExp += amount;
+            this.pendingExp += amount * RWrdSettings.XpFactor;
         }
         /// <summary>
         /// 可以接收池经验
@@ -472,40 +472,42 @@ namespace Electromagnetic.Core
         /// <param name="amount"></param>
         public void AddExpFromPool(float amount)
         {
-            if (amount <= 0f) return;
+            if (amount > 0f) this.pendingExp += this.SpendPool(amount);
+        }
 
-            if (this.level < this.LevelMax)
+        private float SpendPool(float amount)
+        {
+            while (this.level < this.LevelMax)
             {
-                this.exp += amount;
-                while (this.exp >= this.MaxExp && this.level < this.LevelMax)
+                if (this.level >= RWrdSettings.GlobalLevelLimit) return amount;
+                float need = Mathf.Max(0f, this.MaxExp - this.exp);
+                if (amount < need)
                 {
-                    this.SetLevel();
+                    this.exp += amount;
+                    return 0f;
                 }
-                return;
+                this.exp = this.MaxExp;
+                amount -= need;
+                int before = this.level;
+                this.SetLevel();
+                if (this.level == before) return amount;
             }
 
             while (amount > 0f && this.CanAcceptPoolExp)
             {
                 float next = this.NextFinalExp();
                 if (next <= this.exp) break;
-
                 float cost = this.PoolCostPerExp();
-                float needExp = next - this.exp;
-                float needPool = needExp * cost;
-
-                if (amount >= needPool)
-                {
-                    amount -= needPool;
-                    this.exp = next;
-                }
-                else
+                float needPool = (next - this.exp) * cost;
+                if (amount < needPool)
                 {
                     this.exp += amount / cost;
-                    amount = 0f;
+                    return 0f;
                 }
+                this.exp = next;
+                amount -= needPool;
             }
-
-            if (this.exp > this.MaxExp) this.exp = this.MaxExp;
+            return amount;
         }
 
         private float NextFinalExp()
@@ -536,19 +538,13 @@ namespace Electromagnetic.Core
 
         public void DrainExpPool()
         {
-            if (this.pendingExp <= 0f) return;
-            if (!this.CanAcceptPoolExp) return;
-            if (this.pawn.GetPowerRoot().SDWeak) return;
-
+            if (!this.CanAcceptPoolExp || this.pawn.GetPowerRoot().SDWeak) return;
             int step = this.FinalStep();
             if (step <= 0) return;
-
-            int take = (int)Math.Floor(this.pendingExp / step);
-            if (take <= 0) return;
-
-            float amount = take * step;
-            this.pendingExp -= amount;
-            this.AddExpFromPool(amount);
+            float amount = Mathf.Floor(this.pendingExp / step) * step;
+            if (amount <= 0f && !(this.level < this.LevelMax && this.exp >= this.MaxExp)) return;
+            float left = this.SpendPool(amount);
+            this.pendingExp = Mathf.Max(0f, this.pendingExp - (amount - left));
         }
 
         private static readonly int[] OldRateLevels =
