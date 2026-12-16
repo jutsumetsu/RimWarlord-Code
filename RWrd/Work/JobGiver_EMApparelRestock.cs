@@ -7,8 +7,9 @@ using System.Text;
 using System.Threading.Tasks;
 using Verse.AI;
 using Verse;
+using Electromagnetic.Core;
 
-namespace Electromagnetic.Core
+namespace Electromagnetic.Work
 {
     public class JobGiver_EMApparelRestock : ThinkNode_JobGiver
     {

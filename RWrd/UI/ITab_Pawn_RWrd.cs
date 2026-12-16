@@ -254,9 +254,10 @@ namespace Electromagnetic.UI
                 if (IsMyPeople || DebugSettings.godMode)
                 {
                     listing_Standard.CheckboxLabeled("RWrd_NoGeneralTrain".Translate(), ref this.root.noGeneralTrain);
-
+                    if (this.root.energy.AvailableLevel >= 10) listing_Standard.CheckboxLabeled("RWrd_AutoCellInCombat".Translate(), ref this.root.autoCellInCombat);
                     listing_Standard.CheckboxLabeled("RWrd_ProtectApparel".Translate(), ref this.root.protectApparel, "RWrd_ProtectApparelDesc".Translate());
                     listing_Standard.CheckboxLabeled("RWrd_NoFightDeath".Translate(), ref this.root.noFightDeath);
+                    listing_Standard.CheckboxLabeled("RWrd_LimbsOnly".Translate(), ref this.root.limbsOnly, "RWrd_LimbsOnlyTip".Translate());
                     if (this.root.energy.AvailableLevel >= 75)
                     {
                         bool atomSplitConstruction = this.root.atomSplitConstruction;

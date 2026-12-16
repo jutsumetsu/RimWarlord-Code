@@ -5,8 +5,9 @@ using System.Reflection;
 using RimWorld;
 using Verse;
 using Verse.AI;
+using Electromagnetic.Core;
 
-namespace Electromagnetic.Core
+namespace Electromagnetic.Work
 {
     internal class JobDriver_RWrd_Specialized_Training : JobDriver
     {

@@ -15,6 +15,17 @@ namespace Electromagnetic.Compatibility
         private static readonly Dictionary<string, string> Renamed =
             new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            { "Electromagnetic.Core.JobDriver_EMApparelRestock", typeof(global::Electromagnetic.Work.JobDriver_EMApparelRestock).FullName },
+            { "Electromagnetic.Core.JobDriver_RWrd_General_Training", typeof(global::Electromagnetic.Work.JobDriver_RWrd_General_Training).FullName },
+            { "Electromagnetic.Core.JobDriver_RWrd_ResearchDisc", typeof(global::Electromagnetic.Work.JobDriver_RWrd_ResearchDisc).FullName },
+            { "Electromagnetic.Core.JobDriver_RWrd_Specialized_Training", typeof(global::Electromagnetic.Work.JobDriver_RWrd_Specialized_Training).FullName },
+            { "Electromagnetic.Core.JobDriver_RWrd_StudyBook", typeof(global::Electromagnetic.Work.JobDriver_RWrd_StudyBook).FullName },
+            { "Electromagnetic.Core.JobGiver_EMApparelRepair", typeof(global::Electromagnetic.Work.JobGiver_EMApparelRepair).FullName },
+            { "Electromagnetic.Core.JobGiver_EMApparelRestock", typeof(global::Electromagnetic.Work.JobGiver_EMApparelRestock).FullName },
+            { "Electromagnetic.Core.JobGiver_EMTraining", typeof(global::Electromagnetic.Work.JobGiver_EMTraining).FullName },
+            { "Electromagnetic.Core.WorkGiver_EMSelfHeal", typeof(global::Electromagnetic.Work.WorkGiver_EMSelfHeal).FullName },
+            { "Electromagnetic.Core.WorkGiver_EMTendPatient", typeof(global::Electromagnetic.Work.WorkGiver_EMTendPatient).FullName },
+            { "Electromagnetic.Core.WorkGiver_Training", typeof(global::Electromagnetic.Work.WorkGiver_Training).FullName },
             { "Electromagnetic.GameComponent_ExpPoolManager", "Electromagnetic.GameComponents.GameComponent_ExpPoolManager" },
             { "Electromagnetic.MapComponent_ExpPool", "Electromagnetic.GameComponents.MapComponent_ExpPool" },
             { "Electromagnetic.GameComponent.GameComponent_RWrdDirector", "Electromagnetic.GameComponents.GameComponent_RWrdDirector" },

@@ -64,16 +64,17 @@
     <Compile Include="Compatibility\LegacyTypeCompatibility.cs" />
     <Compile Include="Core\CombatThreat.cs" />
     <Compile Include="Core\DebugActions_Core.cs" />
-    <Compile Include="Core\JobDriver_EMApparelRestock.cs" />
-    <Compile Include="Core\JobGiver_EMApparelRepair.cs" />
-    <Compile Include="Core\JobGiver_EMApparelRestock.cs" />
+    <Compile Include="Work\JobDriver_EMApparelRestock.cs" />
+    <Compile Include="Work\JobGiver_EMApparelRepair.cs" />
+    <Compile Include="Work\JobGiver_EMApparelRestock.cs" />
     <Compile Include="Core\RimpsycheBridge.cs" />
     <Compile Include="Core\ThoughtWorker_Precept_EMPowerPresentAlter.cs" />
     <Compile Include="Core\ThoughtWorker_Precept_EMPowerPresent.cs" />
     <Compile Include="Core\ThoughtWorker_Precept_WargodPassing.cs" />
+    <Compile Include="Core\Tools.Combat.cs" />
     <Compile Include="Core\WargodDeathUtility.cs" />
-    <Compile Include="Core\WorkGiver_EMSelfHeal.cs" />
-    <Compile Include="Core\WorkGiver_EMTendPatient.cs" />
+    <Compile Include="Work\WorkGiver_EMSelfHeal.cs" />
+    <Compile Include="Work\WorkGiver_EMTendPatient.cs" />
     <Compile Include="Factions\RWrd_FactionUtility.cs" />
     <Compile Include="Factions\GoodwillSituationWorker_SubFaction.cs" />
     <Compile Include="GameComponents\DebugActions_Director.cs" />
@@ -89,6 +90,7 @@
     <Compile Include="HarmonyPatchs\DevourPatch.cs" />
     <Compile Include="HarmonyPatchs\HighTitlePatches.cs" />
     <Compile Include="HarmonyPatchs\HuntingPatches.cs" />
+    <Compile Include="HarmonyPatchs\Pawn_Patch.CombatAndHealth.cs" />
     <Compile Include="HarmonyPatchs\QuestPatch.cs" />
     <Compile Include="HarmonyPatchs\WargodDuelPatches.cs" />
     <Compile Include="HarmonyPatchs\WarlordDeathPatches.cs" />
@@ -197,11 +199,11 @@
     <Compile Include="Core\DamageWorker_EnergyWave.cs" />
     <Compile Include="Core\Gizmo_Electromagnetic.cs" />
     <Compile Include="Core\Hediff_RWrd_PowerRoot.cs" />
-    <Compile Include="Core\JobDriver_RWrd_General_Training.cs" />
-    <Compile Include="Core\JobDriver_RWrd_ResearchDisc.cs" />
-    <Compile Include="Core\JobDriver_RWrd_Specialized_Training.cs" />
-    <Compile Include="Core\JobDriver_RWrd_StudyBook.cs" />
-    <Compile Include="Core\JobGiver_EMTraining.cs" />
+    <Compile Include="Work\JobDriver_RWrd_General_Training.cs" />
+    <Compile Include="Work\JobDriver_RWrd_ResearchDisc.cs" />
+    <Compile Include="Work\JobDriver_RWrd_Specialized_Training.cs" />
+    <Compile Include="Work\JobDriver_RWrd_StudyBook.cs" />
+    <Compile Include="Work\JobGiver_EMTraining.cs" />
     <Compile Include="Core\ModDetector.cs" />
     <Compile Include="Core\Need_Training.cs" />
     <Compile Include="Core\NeoStudyManager.cs" />
@@ -214,7 +216,7 @@
     <Compile Include="Core\Tools.cs" />
     <Compile Include="Core\TrainingCategory.cs" />
     <Compile Include="Core\WarlordBackstoryDef.cs" />
-    <Compile Include="Core\WorkGiver_Training.cs" />
+    <Compile Include="Work\WorkGiver_Training.cs" />
     <Compile Include="HarmonyPatchs\CharacterEditorPatches.cs" />
     <Compile Include="HarmonyPatchs\HarmonyInit.cs" />
     <Compile Include="HarmonyPatchs\Pawn_Patch.cs" />
@@ -252,5 +254,4 @@
     <Compile Include="GameComponents\GameComponent_ExpPoolManager.cs" />
     <Compile Include="GameComponents\MapComponent_ExpPool.cs" />
   </ItemGroup>
-  <ItemGroup />
 </Project>

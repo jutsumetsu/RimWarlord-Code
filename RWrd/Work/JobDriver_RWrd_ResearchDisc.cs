@@ -1,4 +1,5 @@
-﻿using Electromagnetic.Things;
+﻿using Electromagnetic.Core;
+using Electromagnetic.Things;
 using RimWorld;
 using System;
 using System.Collections.Generic;
@@ -8,7 +9,7 @@ using System.Threading.Tasks;
 using Verse;
 using Verse.AI;
 
-namespace Electromagnetic.Core
+namespace Electromagnetic.Work
 {
     public class JobDriver_RWrd_ResearchDisc : JobDriver_StudyItem
     {

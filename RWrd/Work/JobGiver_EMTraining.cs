@@ -1,11 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
+using Electromagnetic.Core;
 using RimWorld;
 using UnityEngine;
 using Verse;
 using Verse.AI;
 
-namespace Electromagnetic.Core
+namespace Electromagnetic.Work
 {
     public class JobGiver_EMTraining : ThinkNode_JobGiver
     {

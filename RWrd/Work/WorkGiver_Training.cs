@@ -5,7 +5,7 @@ using RimWorld;
 using Verse;
 using Verse.AI;
 
-namespace Electromagnetic.Core
+namespace Electromagnetic.Work
 {
     internal class WorkGiver_Training : WorkGiver_Scanner
     {

@@ -102,6 +102,7 @@ namespace Electromagnetic.UI
                 DrawPercentRow(new Rect(0f, num, viewRect.width, 32f), ContentFinder<Texture2D>.Get(ability1.def.iconPath, true),
                    ability1.def.LabelCap,
                    ref ability1.outputPower, 2f, 200f, Tools.ExpectedAbilityDamage(pawn, ability1));
+                Widgets.Checkbox(new Vector2(118f, num + 4f), ref ability1.autoCast, 24f);
                 num += 35f;
             }
             Text.Anchor = TextAnchor.UpperLeft;

@@ -171,7 +171,18 @@ namespace Electromagnetic.Core
             }
             if (windowPre > 0f && attacker.HostileTo(caster)) rec.Push(now, false, windowPre, actual);
         }
-
+        public static bool HasRecentEnemy(Pawn pawn)
+        {
+            if (pawn == null || !Data.TryGetValue(pawn, out var map)) return false;
+            int now = Find.TickManager.TicksGame;
+            foreach (var pair in map)
+            {
+                int age = now - pair.Value.LastTick;
+                if (age >= 0 && age < WindowTicks && LiveEnemy(pawn, pair.Key)
+                    && !WargodDeathUtility.HasDyingHediff(pair.Key)) return true;
+            }
+            return false;
+        }
         private static bool LiveEnemy(Pawn p, Pawn other)
         {
             return other != null && other != p && other.Spawned && !other.Dead

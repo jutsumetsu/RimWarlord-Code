@@ -1,8 +1,9 @@
-﻿using RimWorld;
+﻿using Electromagnetic.Core;
+using RimWorld;
 using Verse;
 using Verse.AI;
 
-namespace Electromagnetic.Core
+namespace Electromagnetic.Work
 {
     public class WorkGiver_EMTendPatient : WorkGiver_TendOther_Humanlike
     {

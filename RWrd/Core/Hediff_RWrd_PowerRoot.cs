@@ -690,6 +690,8 @@ namespace Electromagnetic.Core
             Scribe_Collections.Look(ref this.emotionCooldown, "emotionCooldown", LookMode.Value, LookMode.Value);
             Scribe_Values.Look<int>(ref this.abilitysetIndex, "abilitysetIndex", 0, false);
             Scribe_Values.Look<bool>(ref this.protectApparel, "protectApparel", true, false);
+            Scribe_Values.Look(ref this.limbsOnly, "limbsOnly", false);
+            Scribe_Values.Look(ref this.autoCellInCombat, "autoCellInCombat", false);
             Scribe_Collections.Look<RWrd_RouteDef>(ref this.routes, "routes", LookMode.Def, Array.Empty<object>());
             Scribe_Collections.Look<AbilitySet>(ref this.abilitySets, "abilitysets", LookMode.Deep, Array.Empty<object>());
             bool flag = Scribe.mode == LoadSaveMode.PostLoadInit;
@@ -856,6 +858,9 @@ namespace Electromagnetic.Core
         public bool noGeneralTrain = false;
         public bool noFightDeath = true;
         public bool protectApparel = true;
+        public bool limbsOnly;
+        public bool autoCellInCombat;
+        [NonSerialized] public int nextNpcCastCheck = -1;
 
         public bool pendingMeleeExp;
         public int pendingMeleeExpTick = -1;

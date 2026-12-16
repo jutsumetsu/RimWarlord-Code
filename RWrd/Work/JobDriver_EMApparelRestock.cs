@@ -6,8 +6,9 @@ using System.Threading.Tasks;
 using RimWorld;
 using Verse.AI;
 using Electromagnetic.Abilities;
+using Electromagnetic.Core;
 
-namespace Electromagnetic.Core
+namespace Electromagnetic.Work
 {
     public class JobDriver_EMApparelRestock : JobDriver
     {
